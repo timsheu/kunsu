@@ -21,10 +21,10 @@
 | `kunsu-inbox` | 跨 session 傳令：子專案列出待接手交接，軍師回報新回覆／新申請／新上報並跑 tripwire 核對，回報附收尾與分流提示（行動項落 todo、答案回填）；另含歷史夾帶偵測（歸檔 commit 夾帶未讀回覆、非歸檔 commit 新增 archive 檔）與掃描統計（`~/.claude/kunsu-scan-stats.json`，供評估「未 commit 即未處理」訊號的脆弱度）、上報歸檔腳本 `archive-report.sh`、交接依賴圖 CLI `handoff-graph.py`（印出可開工／等依賴、循環與無法解析的依賴）；三支 hook 隨本 skill 一併部署 |
 | `kunsu-report` | 子專案端投遞「主動上報」到上報信箱；單向情報傳遞，不設軍師回覆義務 |
 | `kunsu-list` | 唯讀列出全域註冊表全部登記，含 stale 偵測與當前位置標記 |
-| `handoff` | 通用交接原語：`add`（斷言層級紀律——引用中介文件標「依 X 記載」、據以實作的斷言落原始碼並留查證痕跡；引用以完整檔名為權威識別；更正交接——已定案交接有誤時發更正交接並在原本體 frontmatter 補 `corrected_by` 指標）／`reply`（`verify:` 驗收方式、暫離回報、矛盾回報——發現交接與自身參照物不符時即使不影響實作也明列）／`list`／`done`（逐項驗收、沉澱訊號、反向路由、來源 todo 收尾與殘項清點、斷言自查等歸檔前查核；歸檔由 `archive-handoff.sh` 執行——status 更新、本體與回覆成對 `git mv`、僅暫存具體路徑，印出帶宣告範圍 pathspec 的待確認 commit 指令而不自動 commit）。`add` 產檔後印出近期同收件角色的交接候選與 zoekt 關鍵詞命中（advisory 查重），並可宣告 `depends_on`（前置交接依賴）與 `series`（線別——同一條線累積三份以上交接而尚無線總表時，產檔腳本印出可直接貼上的總表骨架）。單 repo 專案也能獨立使用；kunsu 語境下 `add`／`reply` 內建派發即推播／回覆即推播（[ADR 015](docs/adr/2026-08-13-adr-candidate-015-dispatch-push-notification.md)）；手動呼叫產檔腳本時 stderr 指路行提示回讀對應指引 |
+| `handoff` | 通用交接原語：`add`（斷言層級紀律——引用中介文件標「依 X 記載」、據以實作的斷言落原始碼並留查證痕跡；引用以完整檔名為權威識別；更正交接——已定案交接有誤時發更正交接並在原本體 frontmatter 補 `corrected_by` 指標）／`reply`（`verify:` 驗收方式、暫離回報、矛盾回報——發現交接與自身參照物不符時即使不影響實作也明列）／`list`／`done`（逐項驗收、沉澱訊號、反向路由、來源 todo 收尾與殘項清點、斷言自查等歸檔前查核；傳入零份或多份即批次收件——逐份驗收，每份選收尾歸檔、停放待上線或留在信箱；歸檔由 `archive-handoff.sh` 執行——status 更新、本體與回覆成對 `git mv`、僅暫存具體路徑，印出帶宣告範圍 pathspec 的待確認 commit 指令而不自動 commit，混合去向時多個 commit 以 `&&` 串接、確認一次）／`release`（待上線的交接上線後批次歸檔，或退回待確認）。交接本體 `status` 值域為 `open`／`in-progress`／`awaiting-release`／`done`：staging 驗收通過、只等上線決定的交接由軍師停放為待上線（`awaiting-release`），視同依賴已滿足，來源 todo 查核留到上線後歸檔時再做（[ADR 021](docs/adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md)）。`add` 產檔後印出近期同收件角色的交接候選與 zoekt 關鍵詞命中（advisory 查重），並可宣告 `depends_on`（前置交接依賴）與 `series`（線別——同一條線累積三份以上交接而尚無線總表時，產檔腳本印出可直接貼上的總表骨架）。單 repo 專案也能獨立使用；kunsu 語境下 `add`／`reply` 內建派發即推播／回覆即推播（[ADR 015](docs/adr/2026-08-13-adr-candidate-015-dispatch-push-notification.md)）；手動呼叫產檔腳本時 stderr 指路行提示回讀對應指引 |
 | `todo` | CE 副作用技術債清單：一檔一項落在 `docs/todos/`，`add`／`list`／`done`（歸檔前先清點檔內未完成殘項）／`rm`；歸檔由 `archive-todo.sh` 執行，handoff `done` 收尾時一併找出並收尾來源 todo |
 | 軍師沙盤 | 本機網頁：看板首頁依「球在誰手上」攤開每個軍師的未收尾交接與信箱新件，另有全文頁、已完成頁與完整彙整頁；可選登入自動啟動（非 skill，見 [ADR 010](docs/adr/2026-07-11-adr-candidate-010-dashboard-service-exception.md)、[ADR 020](docs/adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md)） |
-| SessionStart hook | session 啟動（含 `/clear`）自動攤開 kunsu 信箱摘要；handoff skill 升版後另提示一行「handoff skill 已更新至 vX」使長駐 session 得知指引有變。未登記 repo 靜默、fail-open 不阻斷 session（隨 kunsu-inbox skill 部署，於各 agent 的 hook 設定檔掛載後生效，見 [ADR 014](docs/adr/2026-08-13-adr-candidate-014-sessionstart-hook-activation.md)） |
+| SessionStart hook | session 啟動（含 `/clear`）自動攤開 kunsu 信箱摘要；handoff skill 升版後另提示一行「handoff skill 已更新至 vX」使長駐 session 得知指引有變；軍師端另列「待上線 N 份」一行。未登記 repo 靜默、fail-open 不阻斷 session（隨 kunsu-inbox skill 部署，於各 agent 的 hook 設定檔掛載後生效，見 [ADR 014](docs/adr/2026-08-13-adr-candidate-014-sessionstart-hook-activation.md)） |
 | UserPromptSubmit hook | 在軍師 repo 內，使用者每送出一句提問就掃描三信箱的未 commit 新件，以一行注入 context：新件首次出現時列出檔名，之後只報份數並輪替點名；斜線指令與非軍師 repo 直接略過、fail-open 不阻擋提問。補的是「派發之後、動手之前」這個時點的抵達訊號——回覆方未走 handoff skill 而直接落檔時，回覆即推播不會觸發，SessionStart hook 也只在 session 啟動時執行（隨 kunsu-inbox skill 部署，見 ADR 014 修訂註記） |
 | PreToolUse git add 守門 | 在軍師 repo 內攔下 `git add -A`／`--all`、`.`／`:/` 與涵蓋信箱路徑的整目錄 add，deny 訊息內嵌逐檔列名與歸檔腳本的正確做法；`KUNSU_ADD_GUARD_OFF=1` 前綴單次放行、deny 事件記入掃描統計。這是 kunsu 唯一的行為強制點，判準四要件：機械可判、規則已明文、可逆、零能力限縮（[ADR 017](docs/adr/2026-08-29-adr-candidate-017-pretooluse-git-add-guard.md)） |
 | `kc` 啟動函式 | fish 函式：依註冊表以 kunsu session 命名慣例自動 `claude -n` 啟動，使推播匹配走精確比對；`--slot <後綴>` 區分同資料夾多 session（`scripts/kc.fish`；Claude Code 限定，Codex 無 session 命名與推播、不需此函式） |
@@ -36,7 +36,7 @@
 - **例外授權三信箱**：子專案 session 對軍師 repo 的寫入僅限三個信箱各新增新檔案：回覆信箱（`docs/handoffs/replies/`）、申請信箱（`docs/applications/`）與上報信箱（`docs/reports/`）；tripwire 核對守住這條邊界。
 - **上報是情報，不是委派**：kunsu-report skill 讓子專案主動告知軍師，但不設回覆義務，與 handoff／reply 的雙向協作明確區分。
 - **傳令自動化、審核閘門不動**：kunsu-inbox skill、SessionStart hook 與雙向推播一律只告知不開工；推播為派發／回覆事件當下的一次性訊息，非輪詢、非常駐服務；方案核准與驗收照舊由使用者把關（ADR 014、015）。
-- **內文不可變、生命週期 metadata 可維護**：交接本體是定案快照、內文永不回頭修改；frontmatter 生命週期欄位（`status`、`corrected_by`）由發起方維護——勘誤以更正交接傳遞、原本體留指標可尋，引用以檔名為權威識別、歸檔造成的路徑失效不構成錯誤（[ADR 016](docs/adr/2026-08-14-adr-candidate-016-lifecycle-metadata-boundary.md)，目前為 proposed、尚未審定）。
+- **內文不可變、生命週期 metadata 可維護**：交接本體是定案快照、內文永不回頭修改；frontmatter 生命週期欄位（`status`、`corrected_by`）由發起方維護——勘誤以更正交接傳遞、原本體留指標可尋，引用以檔名為權威識別、歸檔造成的路徑失效不構成錯誤（[ADR 016](docs/adr/2026-08-14-adr-candidate-016-lifecycle-metadata-boundary.md)，2026-12-16 審定 accepted；本體 `status` 新增待上線值見 [ADR 021](docs/adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md)）。
 - **帶理由的規範，不做枷鎖**：查核與紀律以帶理由的指引掛在 session 必經路徑，不強制儀式；軍師可派副官（subagent）分擔原始碼查證與大量彙整的原文提取（原文回傳、判斷不外包），為能力提示非義務。手動執行等效步驟不豁免查核——範本指路牌、腳本 stderr 指路行與 hook 版號提示三路確保指引送達手動執行者。
 - **會飄移的紀律改用計算載體**：live 軍師的事故調查證實文件層規範只在 skill 被呼叫時生效、熟練 session 手動繞道時靜默失效，而產檔腳本在手動路徑上從未失效。因此容易出錯的 git 編排交給腳本計算：三支歸檔腳本印出帶兩形 pathspec 的定型 commit 指令、不自動 commit，確認 commit 的契約自「提交 index」改為「提交宣告範圍」（[ADR 018](docs/adr/2026-08-31-adr-candidate-018-commit-declared-scope-contract.md)）；唯一跨過「提醒→阻止」線的是 git add 守門（[ADR 017](docs/adr/2026-08-29-adr-candidate-017-pretooluse-git-add-guard.md)），並以掃描統計累積資料決定是否再擴。
 - **agent 中立，adapter 只在部署目標與字面**：skill 內文只用能力名（阻塞式確認、跨 session 推播、skill 目錄、呼叫形、hook 設定檔、子 agent），各 SKILL.md 首節一張逐字一致的「Agent 對應表」交代 Claude Code 與 Codex 的實際工具；新增 agent 只改表、不改內文，不寫任何 agent 專屬薄殼；未列入表的 agent 一律採 Codex 欄的保守行為（[ADR 019](docs/adr/2026-09-06-adr-candidate-019-agent-neutral-deployment.md)）。
@@ -69,20 +69,20 @@ cd kunsu
 
 1. **建立軍師**：在任意工作目錄對 agent 說「幫我建一個軍師」（或執行 kunsu-init skill：Claude Code `/kunsu-init`、Codex `$kunsu-init`），訪談時給齊軍師名稱、目標路徑與子專案清單，當下即完成登記。
 2. **發交接**：軍師 session 規劃拍板後以 handoff skill 對各相關子專案產交接——Claude Code 派發完成當下自動推播通知目標子專案的長駐 session（Codex 無跨 session 推播，整步跳過）；子專案 session 也可開新對話（Claude Code `/clear`，hook 攤開信箱）或執行 kunsu-inbox skill 看到待接手清單。完成後口語「回覆軍師」回報（可標注 `verify:` 驗收方式），回覆投遞當下同樣自動推播通知軍師 session（Claude Code 側）。
-3. **收件與收尾**：軍師 session 收到回覆通知（或開新對話由 hook 攤開信箱、執行 kunsu-inbox skill）後，彙整確認並以 handoff skill 的 done 子指令逐項驗收、歸檔收尾；確認 commit 在 Claude Code 走阻塞式提問、在 Codex 走「印出定型指令後結束回合、下一回合同意才執行」。
+3. **收件與收尾**：軍師 session 收到回覆通知（或開新對話由 hook 攤開信箱、執行 kunsu-inbox skill）後，彙整確認並以 handoff skill 的 done 子指令逐項驗收、歸檔收尾（多份回覆同時抵達時一次批次收件；staging 驗收通過、只等上線決定者停放待上線，上線後以 release 子指令歸檔）；子專案回覆只等上線決定時標 `submitted` 並加 `verify: needs-deploy`，`partial` 只用於工作尚未完成；確認 commit 在 Claude Code 走阻塞式提問、在 Codex 走「印出定型指令後結束回合、下一回合同意才執行」。
 
-完整教學（前提、申請審核與移除、主動上報、暫離回報、技術債管理、tripwire 說明）見 **[docs/playbooks/end-to-end-workflow.md](docs/playbooks/end-to-end-workflow.md)**。
+完整教學（前提、申請審核與移除、主動上報、暫離回報、批次收件與待上線、技術債管理、tripwire 說明）見 **[docs/playbooks/end-to-end-workflow.md](docs/playbooks/end-to-end-workflow.md)**。
 
 ## 軍師沙盤（選用）
 
 獨立的本機 FastAPI 服務，把所有軍師與子專案的訊息狀態攤在同一個瀏覽器分頁，取代逐一切換 CLI 視窗手動執行 `kunsu-inbox`。四個頁面：
 
-- **看板（首頁 `/`）**：一次顯示一個軍師，由頁首切換列（`?k=<軍師目錄名>`）切換；縱向泳道是持球者（軍師置頂，其下為各子專案角色），橫向依等待中／待辦／進行中／待驗收分欄。尚無回覆的交接掛在收件角色底下（依賴未滿足者進等待中並標所等的前置交接）、`partial` 進收件角色進行中、`blocked` 進軍師進行中並標 ⛔ 卡關、`submitted` 進軍師待驗收並標驗收方式，未 commit 的新申請／新上報進軍師待辦。卡片顯示標題、驗收方式、停留天數、線別與最新回覆摘錄；有異常（軍師路徑失聯、tripwire、已標 done 未歸檔、回覆自標 done 等）時頂端出現一行警示並連到完整彙整頁，異常件不上看板。
+- **看板（首頁 `/`）**：一次顯示一個軍師，由頁首切換列（`?k=<軍師目錄名>`）切換；縱向泳道是持球者（軍師置頂，其下為各子專案角色），橫向依等待中／待辦／進行中／待驗收／待上線分欄。尚無回覆的交接掛在收件角色底下（依賴未滿足者進等待中並標所等的前置交接）、`partial` 進收件角色進行中、`blocked` 進軍師進行中並標 ⛔ 卡關、`submitted` 進軍師待驗收並標驗收方式，未 commit 的新申請／新上報進軍師待辦，本體 `status` 為 `awaiting-release` 者不論最新回覆一律進軍師待上線（依賴它的交接視同依賴已滿足）。卡片顯示標題、驗收方式、停留天數、線別與最新回覆摘錄；有異常（軍師路徑失聯、tripwire、已標 done 未歸檔、回覆自標 done 等）時頂端出現一行警示並連到完整彙整頁，異常件不上看板。
 - **全文頁（`/handoff`）**：卡片的「全文」連結與已完成頁的標題連結開啟獨立頁面，frontmatter 鍵值表＋交接／申請／上報本體的 Markdown 伺服器端渲染（markdown-it-py，缺席時降級純文字），另列依賴區塊與同串回覆舊→新。路徑參數只接受交接頂層、交接 archive、申請信箱、上報信箱四個目錄下的單層 `.md`（回覆不單獨開頁，以同串回覆附在交接之後），HTML 一律轉義。
 - **已完成（`/archive`）**：依日期由新到舊列出已歸檔交接，每筆標題即全文頁連結。
-- **完整彙整頁（`/overview`）**：原首頁，保留軍師分組與子專案巢狀明細、三信箱新訊息、依賴圖、交接三分類（未接手／部分完成／已回覆待確認依 `verify:` 子分組）與待辦技術債卡片。
+- **完整彙整頁（`/overview`）**：原首頁，保留軍師分組與子專案巢狀明細、三信箱新訊息、依賴圖、交接三分類（未接手／部分完成／已回覆待確認依 `verify:` 子分組）、另列的「待上線」一組與待辦技術債卡片。
 
-看板、已完成頁與全文頁的頁首有四組配色主題（墨與朱、沙盤、青瓷、夜戰）可點選切換（完整彙整頁維持原樣式），選擇存在瀏覽器 localStorage，伺服器不持有狀態。設計邊界不變：唯讀、重新整理頁面才掃描（看板不跑 `scan-replies.sh`，避免推進歷史夾帶偵測基線）、無背景輪詢；啟停由使用者掌握——前景手動啟動，或親手安裝只含 `RunAtLoad` 的 macOS LaunchAgent 於登入時啟動一次（範本與安裝步驟見 SKILL.md，[ADR 020](docs/adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md)）。安裝啟動與頁面導覽見 **[docs/playbooks/dashboard.md](docs/playbooks/dashboard.md)**。
+看板、已完成頁與全文頁的頁首有四組配色主題（墨與朱、沙盤、青瓷、夜戰）可點選切換（完整彙整頁維持原樣式），選擇存在瀏覽器 localStorage，伺服器不持有狀態。設計邊界不變：唯讀、重新整理頁面才掃描（看板不跑 `scan-replies.sh`，避免推進歷史夾帶偵測基線）、無背景輪詢；啟停由使用者掌握——前景手動啟動，或親手安裝只含 `RunAtLoad` 的 macOS LaunchAgent 於登入時啟動一次（範本與安裝步驟見 SKILL.md，[ADR 020](docs/adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md)）。沙盤是常駐程序，重跑 `install.sh` 後須重啟服務才會載入新版程式。安裝啟動與頁面導覽見 **[docs/playbooks/dashboard.md](docs/playbooks/dashboard.md)**。
 
 ## 知悉層自動化（選用）
 

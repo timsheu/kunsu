@@ -103,6 +103,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 | [plans/2026-10-03-1034-fix-push-match-exclude-offline-plan.md](plans/2026-10-03-1034-fix-push-match-exclude-offline-plan.md) | 實作計畫：推播匹配排除 offline session |
 | [plans/2026-11-22-1651-feat-env-version-record-template-plan.md](plans/2026-11-22-1651-feat-env-version-record-template-plan.md) | 實作計畫：環境版本正本進軍師範本 |
 | [plans/2026-12-16-1123-feat-batch-receive-awaiting-release-plan.md](plans/2026-12-16-1123-feat-batch-receive-awaiting-release-plan.md) | 實作計畫：批次收件與待上線狀態（ADR 021） |
+| [plans/2026-12-16-1124-feat-tsuphoo-reply-digest-plan.md](plans/2026-12-16-1124-feat-tsuphoo-reply-digest-plan.md) | 需求：主簿——回覆抵達即預消化（檔案事件觸發的無頭唯讀摘要；僅含需求，實作前須有新 ADR 審定） |
 | [solutions/best-practices/git-porcelain-scan-script-pitfalls.md](solutions/best-practices/git-porcelain-scan-script-pitfalls.md) | 學習：撰寫 git porcelain 掃描腳本的四個陷阱 |
 | [solutions/workflow-issues/handoff-done-closure-gap.md](solutions/workflow-issues/handoff-done-closure-gap.md) | 學習：handoff done 收尾閉環四斷點——觸發詞、流程步驟、輸出提示與憲章同步 |
 | [solutions/workflow-issues/handoff-intercept-point-selection.md](solutions/workflow-issues/handoff-intercept-point-selection.md) | 學習：handoff 暫離回報與攔截點選擇——切任務無回報導致交接狀態失真 |
