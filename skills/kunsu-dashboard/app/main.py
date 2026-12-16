@@ -309,7 +309,7 @@ def _verify_sort_key(h: HandoffInfo) -> tuple:
 
     已知建議代碼在前、自由字串次之、缺省最後；同 verify 值相鄰，
     組內依檔案修改時間降序——讓相同驗收方式的項目相鄰，支撐批次排程。
-    僅用於未接手／部分完成兩分類；已回覆待確認改以 _awaiting_sort_key
+    僅用於未接手／部分完成／待上線三分類；已回覆待確認改以 _awaiting_sort_key
     做顯式子分組（見下方）。
     """
     verify = h.latest_reply_verify
@@ -383,7 +383,10 @@ def _html_handoff_detail(
 # ── 下一步提示對照（「已回覆待確認」分類專用）──────────────────────────────────
 # verify 建議代碼 → 白話下一步文案；缺省與自由字串使用通用文案
 _NEXT_STEP_HINTS: dict[str, str] = {
-    "needs-deploy": "等上線部署後驗收，通過後請軍師執行 /handoff done",
+    "needs-deploy": (
+        "staging 已驗完、只等上線者，驗收後可停放待上線；"
+        "其餘等上線部署後驗收，通過後請軍師執行 /handoff done"
+    ),
     "testable-now": "可立即驗收，確認無誤即執行 /handoff done",
     "needs-device": "等實機測試後，確認即執行 /handoff done",
 }
@@ -449,18 +452,29 @@ def _html_partial_done_item(
     return f"{_html_handoff_detail(h, graph, kunsu_path)}{_html_reply_excerpt(h)}"
 
 
+def _html_awaiting_release_item(
+    h: HandoffInfo,
+    graph: Optional[HandoffGraphResult] = None,
+    kunsu_path: str = "",
+) -> str:
+    """「待上線」卡片：工作已驗收、只等上正式環境，卡片只附回覆摘錄
+    （下一步是上線決定，不在接手方，也不需再驗收）。"""
+    return f"{_html_handoff_detail(h, graph, kunsu_path)}{_html_reply_excerpt(h)}"
+
+
 @dataclass(frozen=True)
 class PendingAggregate:
     """子專案分類結果的聚合計數，供軍師分組摘要列與頁首全域總覽共用。
 
     blocked／testable_now 分別是 partial_done／awaiting_confirm 的子集
     （前者計 status: blocked，後者計 verify 正規化後為 testable-now 者），
-    僅供全域總覽列細分呈現。
+    僅供全域總覽列細分呈現。awaiting_release（待上線）與 awaiting_confirm 互斥、分開計數。
     """
 
     not_picked_up: int = 0
     partial_done: int = 0
     awaiting_confirm: int = 0
+    awaiting_release: int = 0
     blocked: int = 0
     testable_now: int = 0
     anomalies: int = 0  # frontmatter 異常 ＋ to: 不符清單
@@ -475,11 +489,12 @@ def _aggregate_pending(
     todo_pending 粒度是「軍師自身」而非子專案聚合，經建構子參數一併帶入
     （PendingAggregate 為 frozen dataclass，不可建構後賦值）。
     """
-    npu = partial = awaiting = blocked = testable = anomalies = 0
+    npu = partial = awaiting = release = blocked = testable = anomalies = 0
     for r in results:
         npu += len(r.not_picked_up)
         partial += len(r.partial_done)
         awaiting += len(r.awaiting_confirm)
+        release += len(r.awaiting_release)
         blocked += sum(
             1 for h in r.partial_done if h.latest_reply_status == "blocked"
         )
@@ -492,6 +507,7 @@ def _aggregate_pending(
         not_picked_up=npu,
         partial_done=partial,
         awaiting_confirm=awaiting,
+        awaiting_release=release,
         blocked=blocked,
         testable_now=testable,
         anomalies=anomalies,
@@ -510,6 +526,8 @@ def _pending_suffix(pending: Optional[PendingAggregate]) -> str:
         parts.append(f"部分完成 {pending.partial_done}")
     if pending.awaiting_confirm:
         parts.append(f"待確認 {pending.awaiting_confirm}")
+    if pending.awaiting_release:
+        parts.append(f"待上線 {pending.awaiting_release}")
     if pending.anomalies:
         parts.append(f"異常 {pending.anomalies}")
     if pending.todo_pending:
@@ -637,6 +655,10 @@ def _html_overview(
     if other_awaiting:
         chips.append(
             f'<span class="chip chip-other">其餘待確認 {other_awaiting}</span>'
+        )
+    if pending.awaiting_release:
+        chips.append(
+            f'<span class="chip chip-other">待上線 {pending.awaiting_release}</span>'
         )
     if pending.anomalies:
         chips.append(
@@ -842,7 +864,7 @@ def _html_subrepo(
     result: SubrepoStatusResult,
     graph: Optional[HandoffGraphResult] = None,
 ) -> str:
-    """子專案卡片：未接手／部分完成／已回覆待確認／to 不符清單／異常五類。
+    """子專案卡片：未接手／部分完成／已回覆待確認／待上線／to 不符清單／異常六類。
 
     所有 frontmatter 字串（title、filename 等）一律 escape() 後再拼接。
     graph 為所屬軍師的交接依賴圖結果（None 時不附推導態標籤與錨點）。
@@ -891,6 +913,13 @@ def _html_subrepo(
             f'{"".join(sub_parts)}'
         )
 
+    if result.awaiting_release:
+        items = "".join(
+            _html_awaiting_release_item(h, graph, kunsu_path)
+            for h in sorted(result.awaiting_release, key=_verify_sort_key)
+        )
+        parts.append(f'<h4>待上線（{len(result.awaiting_release)}）</h4>{items}')
+
     if result.unknown_to:
         # 以獨立警示列呈現，不歸入未接手／部分完成／已回覆待確認
         items = "".join(
@@ -916,6 +945,7 @@ def _html_subrepo(
         result.not_picked_up
         or result.partial_done
         or result.awaiting_confirm
+        or result.awaiting_release
         or result.unknown_to
         or result.errors
     ):

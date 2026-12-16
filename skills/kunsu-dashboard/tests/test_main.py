@@ -86,6 +86,7 @@ def _subrepo(
     awaiting: list[HandoffInfo] | None = None,
     unknown: list[UnknownToItem] | None = None,
     errors: list[ErrorItem] | None = None,
+    release: list[HandoffInfo] | None = None,
 ) -> SubrepoStatusResult:
     """建立 SubrepoStatusResult 測試用實例。"""
     return SubrepoStatusResult(
@@ -94,6 +95,7 @@ def _subrepo(
         awaiting_confirm=awaiting or [],
         unknown_to=unknown or [],
         errors=errors or [],
+        awaiting_release=release or [],
     )
 
 
@@ -1992,3 +1994,82 @@ def test_quick_nav_absent_when_no_kunsu(monkeypatch, client):
     ))
     html = client.get("/overview").text
     assert '<nav class="card quick-nav">' not in html
+
+
+# ── 待上線：獨立一組，與待確認分開計數 ──────────────────────────────────────────
+
+def test_awaiting_release_rendered_as_separate_group(monkeypatch, client):
+    _client_with_subrepo(monkeypatch, _subrepo(
+        awaiting=[_handoff(
+            "a.md", "Confirm Job",
+            latest_reply_status="submitted",
+            latest_reply_date="2026-07-10",
+        )],
+        release=[_handoff(
+            "r.md", "Release Job",
+            latest_reply_status="submitted",
+            latest_reply_date="2026-07-09",
+            latest_reply_verify="needs-deploy",
+        )],
+    ))
+
+    html = client.get("/overview").text
+
+    assert "已回覆待確認（1）" in html
+    assert "待上線（1）" in html
+    release_section = html.split("待上線（1）", 1)[1]
+    assert "Release Job" in release_section
+    confirm_section = html.split("已回覆待確認（1）", 1)[1].split("待上線（1）", 1)[0]
+    assert "Release Job" not in confirm_section
+    # 摘要列與總覽列：待確認只算一份，待上線另計
+    summary_start = html.index("<summary>")
+    summary = html[summary_start:html.index("</summary>", summary_start)]
+    assert "待確認 1" in summary and "待上線 1" in summary
+    assert '<span class="chip chip-other">其餘待確認 1</span>' in html
+    assert '<span class="chip chip-other">待上線 1</span>' in html
+
+
+def test_awaiting_release_only_is_not_empty_card(monkeypatch, client):
+    _client_with_subrepo(monkeypatch, _subrepo(
+        release=[_handoff("r.md", "Release Job")],
+    ))
+
+    html = client.get("/overview").text
+
+    assert "待上線（1）" in html
+    assert "無待處理交接文件" not in html
+
+
+def test_aggregate_pending_counts_awaiting_release_separately():
+    from app.main import _aggregate_pending
+
+    agg = _aggregate_pending([
+        _subrepo(
+            awaiting=[_handoff("a.md", latest_reply_status="submitted")],
+            release=[
+                _handoff("r1.md", latest_reply_status="submitted"),
+                _handoff("r2.md"),
+            ],
+        ),
+    ])
+
+    assert agg.awaiting_confirm == 1
+    assert agg.awaiting_release == 2
+
+
+def test_needs_deploy_hint_distinguishes_staging_verified_case(monkeypatch, client):
+    _client_with_subrepo(monkeypatch, _subrepo(
+        awaiting=[_handoff(
+            "a.md", "Deploy Job",
+            latest_reply_status="submitted",
+            latest_reply_date="2026-07-10",
+            latest_reply_verify="needs-deploy",
+        )],
+    ))
+
+    html = client.get("/overview").text
+
+    assert "staging 已驗完、只等上線者，驗收後可停放待上線" in html
+    assert "等上線部署後驗收，通過後請軍師執行 /handoff done" in html
+    # verify 標籤文案不變
+    assert "需上線測試 🚀" in html

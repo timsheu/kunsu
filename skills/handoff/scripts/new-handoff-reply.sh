@@ -150,3 +150,5 @@ BODY="$(cat || true)"
 echo "$file"
 echo "ℹ 本腳本僅產檔；回覆指引（逐項回答附證據、矛盾回報、暫離回報、verify 欄位）見 handoff SKILL.md reply 段——未經 handoff skill 執行時請回讀對應步驟" >&2
 printf '%s\n' 'ℹ 投遞前有程式碼改動時，回覆請附主要修改檔案路徑清單（不論 `status`；暫離回報除外——branch 名即查證錨點），細節見 handoff SKILL reply 段。發現漏附可直接補進本回覆檔——尚未 commit、作者是你。' >&2
+# 回覆 status 指引（無條件印出：產檔時 status 一律為 submitted，回覆方之後才改值，無法依值分支）
+printf '%s\n' 'ℹ 工作已完成、只等上線決定（主管核准、排程部署）時，`status` 維持 `submitted` 並標 `verify: needs-deploy`（本腳本第 3 參數），內文寫明 staging 驗證結果與核准後若有的殘餘步驟；`partial` 只用於工作尚未完成。' >&2

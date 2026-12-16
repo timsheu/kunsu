@@ -27,9 +27,12 @@ from app.board_model import (
     CARD_HANDOFF,
     CARD_REPORT,
     COL_DOING,
+    COL_RELEASE,
     COL_REVIEW,
     COL_TODO,
     COL_WAITING,
+    COLUMN_LABELS,
+    COLUMNS,
     LANE_KUNSU,
     build_board,
 )
@@ -77,13 +80,16 @@ def _h(
     )
 
 
-def _sub(not_picked=(), partial=(), awaiting=(), unknown=(), errors=()) -> SubrepoStatusResult:
+def _sub(
+    not_picked=(), partial=(), awaiting=(), unknown=(), errors=(), release=()
+) -> SubrepoStatusResult:
     return SubrepoStatusResult(
         not_picked_up=list(not_picked),
         partial_done=list(partial),
         awaiting_confirm=list(awaiting),
         unknown_to=list(unknown),
         errors=list(errors),
+        awaiting_release=list(release),
     )
 
 
@@ -384,3 +390,40 @@ def test_todo_count_from_pending():
     todo = TodoStatusResult(pending=[TodoInfo(filename="t.md", title="t", status="未處理")])
     board = _build(todo=todo)
     assert board.todo_count == 1
+
+
+# ── 待上線欄 ────────────────────────────────────────────────────────────────────
+
+def test_release_column_follows_review():
+    assert COLUMNS.index(COL_RELEASE) == COLUMNS.index(COL_REVIEW) + 1
+    assert COL_RELEASE == "release"
+    assert COLUMN_LABELS[COL_RELEASE] == "待上線"
+
+
+@pytest.mark.parametrize("status,reply_date", [
+    ("submitted", "2026-09-05"),
+    ("blocked", "2026-09-05"),
+    (None, None),
+])
+def test_awaiting_release_goes_to_kunsu_release(status, reply_date):
+    """待上線由軍師持球：不論最新回覆為何都落在軍師泳道的待上線欄。"""
+    h = _h("a.md", status=status, reply_date=reply_date)
+    board = _build(
+        sub=_sub(release=[h]),
+        graph=_graph([_node("a.md", status="awaiting-release")]),
+    )
+    cards = _cell(board, LANE_KUNSU, COL_RELEASE)
+    assert [c.filename for c in cards] == ["a.md"]
+    assert board.card_count == 1
+    assert cards[0].blocked is False
+    assert cards[0].unknown_status is None
+
+
+def test_awaiting_release_is_not_reported_as_reply_done():
+    h = _h("a.md", status="submitted", reply_date="2026-09-05")
+    board = _build(
+        sub=_sub(release=[h]),
+        graph=_graph([_node("a.md", status="awaiting-release")]),
+    )
+    assert ANOMALY_REPLY_DONE not in _kinds(board)
+    assert _kinds(board) == set()

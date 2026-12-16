@@ -2,12 +2,12 @@
 title: ADR Candidate 016 — Invariant #5 例外邊界重述：frontmatter 生命週期 metadata
 date: 2026-08-14
 type: adr
-status: proposed
+status: accepted
 ---
 
 # ADR 016：Invariant #5 例外邊界重述為「內文不可變；frontmatter 生命週期 metadata 由發起方維護」
 
-> 狀態：**Candidate**（待使用者審定；源自 [2026-08-14 Invariant #5 需求文件](../brainstorms/2026-08-14-invariant5-lifecycle-metadata-requirements.md)，該文件經 3-persona doc review 收斂）。
+> 狀態：**Accepted**（2026-12-16 使用者審定，隨 ADR 021 一併定案；Decision 2 對既有 `status` 的適用範圍由 ADR 021 Decision 5 修訂——本體為 `awaiting-release` 時可供分類讀取；源自 [2026-08-14 Invariant #5 需求文件](../brainstorms/2026-08-14-invariant5-lifecycle-metadata-requirements.md)，該文件經 3-persona doc review 收斂）。
 
 ## Context
 

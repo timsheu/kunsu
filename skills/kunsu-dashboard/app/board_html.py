@@ -55,13 +55,14 @@ _VERIFY_CSS = {
 BOARD_CSS = (
     # 色票：:root 為預設主題「墨與朱」；html[data-kb-theme] 覆寫為另三個主題
     # （沙盤／青瓷／夜戰）。切換存在瀏覽器 localStorage，伺服器不持有任何主題狀態
-    # （ADR 010 第 1 條零改動）。欄位色一律綁狀態（等待中／待辦／進行中／待驗收）。
+    # （ADR 010 第 1 條零改動）。欄位色一律綁狀態（等待中／待辦／進行中／待驗收／待上線）。
     ":root{--kb-ink:#17191c;--kb-muted:#4f5560;--kb-faint:#767c86;"
     "--kb-line:#e1e3e7;--kb-line-strong:#c3c7cd;--kb-canvas:#fff;--kb-card:#fff;"
     "--kb-surface:#f6f6f7;--kb-surface-2:#ededf0;--kb-accent:#1d4ed8;--kb-kunsu:#c2410c;"
     "--kb-col-wait:#f1f2f4;--kb-col-wait-ink:#555b66;--kb-col-todo:#e0ecff;--kb-col-todo-ink:#1d4ed8;"
     "--kb-col-doing:#fff0d6;--kb-col-doing-ink:#b45309;--kb-col-review:#dcfce7;--kb-col-review-ink:#15803d;"
     "--kb-cell-wait:#f8f8f9;--kb-cell-todo:#f6f9ff;--kb-cell-doing:#fffaf0;--kb-cell-review:#f4fcf6;"
+    "--kb-col-release:#ede9fe;--kb-col-release-ink:#6d28d9;--kb-cell-release:#faf8ff;"
     "--kb-mail-bg:#fff7ed;--kb-mail-line:#fdba74;--kb-tag-bg:#ededf0;--kb-tag-ink:#4f5560;"
     "--kb-tag-kind-bg:#ffedd5;--kb-tag-kind-ink:#c2410c;--kb-deploy-bg:#ffedd5;--kb-deploy-ink:#9a3412;"
     "--kb-now-bg:#dcfce7;--kb-now-ink:#15803d;--kb-device-bg:#ede9fe;--kb-device-ink:#6d28d9;"
@@ -76,6 +77,7 @@ BOARD_CSS = (
     "--kb-col-wait:#e3dfd6;--kb-col-wait-ink:#5f5a52;--kb-col-todo:#e9dcb8;--kb-col-todo-ink:#5a4a14;"
     "--kb-col-doing:#e8cfa6;--kb-col-doing-ink:#7a4306;--kb-col-review:#cfdcc6;--kb-col-review-ink:#2f5a2a;"
     "--kb-cell-wait:#ece8df;--kb-cell-todo:#f1ead6;--kb-cell-doing:#f3e5d0;--kb-cell-review:#e6ede0;"
+    "--kb-col-release:#ddd3e3;--kb-col-release-ink:#4e3466;--kb-cell-release:#ebe5ea;"
     "--kb-mail-bg:#e9e6dc;--kb-mail-line:#c9c2ad;--kb-tag-bg:#e8e1d2;--kb-tag-ink:#5f564e;"
     "--kb-tag-kind-bg:#d9d3c3;--kb-tag-kind-ink:#4a4234;--kb-deploy-bg:#f1d9b3;--kb-deploy-ink:#7a4306;"
     "--kb-now-bg:#d5e3c7;--kb-now-ink:#2f5a2a;--kb-device-bg:#e1d6e6;--kb-device-ink:#5a3a6e;"
@@ -90,6 +92,7 @@ BOARD_CSS = (
     "--kb-col-wait:#c9d3d9;--kb-col-wait-ink:#2f3f49;--kb-col-todo:#bcd9ea;--kb-col-todo-ink:#0f4d6b;"
     "--kb-col-doing:#f2d9a6;--kb-col-doing-ink:#6b4500;--kb-col-review:#b9e3d4;--kb-col-review-ink:#115c45;"
     "--kb-cell-wait:#eceff2;--kb-cell-todo:#e6f1f7;--kb-cell-doing:#f9f1e1;--kb-cell-review:#e4f3ee;"
+    "--kb-col-release:#d6d4f0;--kb-col-release-ink:#33338a;--kb-cell-release:#eeedf8;"
     "--kb-mail-bg:#e8eefb;--kb-mail-line:#bfcdee;--kb-tag-bg:#e2e9ed;--kb-tag-ink:#4f6270;"
     "--kb-tag-kind-bg:#d6def6;--kb-tag-kind-ink:#2b3a8f;--kb-deploy-bg:#f6dfb8;--kb-deploy-ink:#7a4e00;"
     "--kb-now-bg:#cfeadf;--kb-now-ink:#115c45;--kb-device-bg:#dcdcf3;--kb-device-ink:#3b3b9c;"
@@ -104,6 +107,7 @@ BOARD_CSS = (
     "--kb-col-wait:#2a3038;--kb-col-wait-ink:#b7bfc9;--kb-col-todo:#1d3a52;--kb-col-todo-ink:#9fd1ff;"
     "--kb-col-doing:#4a3416;--kb-col-doing-ink:#ffcf7a;--kb-col-review:#173a2e;--kb-col-review-ink:#8fe3b9;"
     "--kb-cell-wait:#191d23;--kb-cell-todo:#171f27;--kb-cell-doing:#1f1b16;--kb-cell-review:#16201c;"
+    "--kb-col-release:#2f2a4a;--kb-col-release-ink:#cbb9ff;--kb-cell-release:#1c1a26;"
     "--kb-mail-bg:#1c2535;--kb-mail-line:#34507a;--kb-tag-bg:#2a313a;--kb-tag-ink:#b7bfc9;"
     "--kb-tag-kind-bg:#263552;--kb-tag-kind-ink:#a9c6ff;--kb-deploy-bg:#4a3416;--kb-deploy-ink:#ffcf7a;"
     "--kb-now-bg:#173a2e;--kb-now-ink:#8fe3b9;--kb-device-bg:#302a4a;--kb-device-ink:#cbb9ff;"
@@ -145,8 +149,8 @@ BOARD_CSS = (
     ".kb-empty{color:var(--kb-muted);margin:2em 0}"
     # 看板格線
     ".kb-board{overflow-x:auto;padding-bottom:.5em}"
-    ".kb-grid{display:grid;grid-template-columns:7.5em repeat(4,minmax(13em,1fr));"
-    "gap:.5em;align-items:start;min-width:62em}"
+    ".kb-grid{display:grid;grid-template-columns:7.5em repeat(5,minmax(13em,1fr));"
+    "gap:.5em;align-items:start;min-width:76em}"
     ".kb-colhead{font-weight:600;font-size:.9em;background:var(--kb-surface-2);"
     "padding:.35em .5em;border-radius:6px;text-align:center;position:sticky;top:0}"
     ".kb-colhead b{font-weight:600;opacity:.75;margin-left:.3em}"
@@ -154,6 +158,7 @@ BOARD_CSS = (
     ".kb-colhead[data-col=todo]{background:var(--kb-col-todo);color:var(--kb-col-todo-ink)}"
     ".kb-colhead[data-col=doing]{background:var(--kb-col-doing);color:var(--kb-col-doing-ink)}"
     ".kb-colhead[data-col=review]{background:var(--kb-col-review);color:var(--kb-col-review-ink)}"
+    ".kb-colhead[data-col=release]{background:var(--kb-col-release);color:var(--kb-col-release-ink)}"
     ".kb-lane{font-weight:600;font-size:.9em;padding:.5em .3em;"
     "border-top:1px solid var(--kb-line-strong);word-break:break-all;color:var(--kb-muted)}"
     ".kb-lane-kunsu{color:var(--kb-kunsu);border-top-color:var(--kb-lane-kunsu-line)}"
@@ -163,6 +168,7 @@ BOARD_CSS = (
     ".kb-cell[data-col=todo]{background:var(--kb-cell-todo)}"
     ".kb-cell[data-col=doing]{background:var(--kb-cell-doing)}"
     ".kb-cell[data-col=review]{background:var(--kb-cell-review)}"
+    ".kb-cell[data-col=release]{background:var(--kb-cell-release)}"
     # 卡片
     ".kb-card{border:1px solid var(--kb-line);border-radius:var(--kb-radius);padding:.55em .7em .6em;"
     "margin:0 0 .5em;background:var(--kb-card);box-shadow:var(--kb-card-shadow);"
@@ -256,7 +262,7 @@ BOARD_CSS = (
     "{color:var(--kb-ink);border-color:var(--kb-line-strong);background:var(--kb-card)}"
     "@media (max-width:640px){body{margin:.75em auto}.kb-nav{font-size:.85em}"
     ".kb-scan-time{margin-left:0;flex-basis:100%}.kb-grid{grid-template-columns:6em "
-    "repeat(4,minmax(12em,1fr))}}"
+    "repeat(5,minmax(12em,1fr))}}"
 )
 
 
@@ -580,7 +586,14 @@ def _deps_section(detail: HandoffDetail, graph: Optional[HandoffGraphResult]) ->
         if target is None:
             items.append(f"<li>{escape(dep)}（無法解析）</li>")
             continue
-        state = "等待中" if dep in waiting else ("已完成" if target.is_done else "未完成")
+        if dep in waiting:
+            state = "等待中"
+        elif target.is_done:
+            state = "已完成"
+        elif target.is_awaiting_release:
+            state = "待上線"
+        else:
+            state = "未完成"
         items.append(
             f"<li>{escape(target.title or dep)}（{state}）"
             f' <span class="kb-path">{escape(dep)}</span></li>'

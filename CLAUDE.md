@@ -18,19 +18,20 @@ docs/
   README.md            → 文件中心主索引
   brainstorms/         → 需求（種子：2026-07-06 需求彙整）
   plans/               → 實作計畫（/ce-plan 產出）
-  adr/                 → ADR（001–015、017–020 accepted；016 proposed）
+  adr/                 → ADR（001–021 全數 accepted）
   solutions/           → 可重用學習與解法（/ce-compound 產出，YAML frontmatter 依 module/tags/problem_type 可搜尋）
   playbooks/           → 操作教學（端到端工作流程、軍師沙盤導覽；手工維護，自 README 拆出的教學唯一落點）
   history/             → 開發日誌（已完成條目自 CLAUDE.md 遷出，新條目追加於此）
 skills/                → skill 原始碼
-  handoff/             → 通用交接原語（v0.24.1，見 ADR 003）
-    SKILL.md           → add／reply／list／done 子指令（add 含引用檔名權威慣例、斷言層級紀律與更正交接子節（corrected_by 補記）；done 回報含斷言自查兩態附句；reply 含 kunsu 語境分支、verify 驗收方式選填欄位、逐項回答附證據指引、矛盾回報指引與暫離回報最小 partial 回覆；done 含收尾口語觸發、發起方守門、歸檔前逐項驗收查核、沉澱訊號查核、反向路由查核與來源 todo 查核一併收尾（todo 收尾含殘項清點）；done 步驟 5–7 歸檔執行腳本化（archive-handoff.sh）；add 產檔查重（時間窗清單＋tshehtu 關鍵詞層，advisory）、done 步驟 3 以 `--precheck` 印候選、步驟 4 以 archive-todo.sh 執行；add／done／本地 reply 尾端確認 commit——宣告範圍契約：帶兩形 pathspec、`&&` 串接與排序規則，ADR 018）
-    scripts/           → new-handoff.sh（產檔＋查重＋第 6 參數 `depends_on` 依賴宣告——flow 形置 tags 後、stderr 印宣告筆數或未宣告提醒；本地時間窗清單＋tshehtu zoekt 關鍵詞層，stderr advisory、降級與零命中顯式；第 7 參數 `series` 線別——YAML 敏感字元寫檔前拒收、frontmatter 純量欄，產檔後 stderr 印同線本體計數與線總表訊號：有總表印路徑、同線 ≥3 份無總表印可貼上的骨架、多檔標 ⚠、讀檔錯誤顯式略過）、new-handoff-reply.sh、archive-handoff.sh（done 歸檔執行：status Edit→成對 git mv→僅具體路徑暫存，掃 index 聚合 todo 三形進訊息與 pathspec、尾端印引用偵測，印出帶兩形 pathspec 的待確認 commit 指令、不 commit；`--precheck` 印來源 todo 雙向比對候選）
+  handoff/             → 通用交接原語（v0.25.0，見 ADR 003）
+    SKILL.md           → add／reply／list／done／release 子指令（add 含引用檔名權威慣例、斷言層級紀律與更正交接子節（corrected_by 補記）；done 回報含斷言自查兩態附句；reply 含 kunsu 語境分支、verify 驗收方式選填欄位、逐項回答附證據指引、矛盾回報指引與暫離回報最小 partial 回覆；done 含收尾口語觸發、發起方守門、歸檔前逐項驗收查核、沉澱訊號查核、反向路由查核與來源 todo 查核一併收尾（todo 收尾含殘項清點）；done 步驟 5–7 歸檔執行腳本化（archive-handoff.sh）；add 產檔查重（時間窗清單＋tshehtu 關鍵詞層，advisory）、done 步驟 3 以 `--precheck` 印候選、步驟 4 以 archive-todo.sh 執行；add／done／本地 reply 尾端確認 commit——宣告範圍契約：帶兩形 pathspec、`&&` 串接與排序規則，ADR 018；done 傳入零份或多份＝批次收件——逐份驗收、每份三去向（收尾歸檔／停放待上線／留在信箱）、混合去向一次確認多個 commit；release 子指令上線後批次歸檔或退回待確認；本體 status 值域四值 open／in-progress／awaiting-release／done；回覆指引——只等上線決定回 submitted 並標 `verify: needs-deploy`、partial 只用於工作尚未完成，ADR 021）
+    scripts/           → new-handoff.sh（產檔＋查重＋第 6 參數 `depends_on` 依賴宣告——flow 形置 tags 後、stderr 印宣告筆數或未宣告提醒；本地時間窗清單＋tshehtu zoekt 關鍵詞層，stderr advisory、降級與零命中顯式；第 7 參數 `series` 線別——YAML 敏感字元寫檔前拒收、frontmatter 純量欄，產檔後 stderr 印同線本體計數與線總表訊號：有總表印路徑、同線 ≥3 份無總表印可貼上的骨架、多檔標 ⚠、讀檔錯誤顯式略過）、new-handoff-reply.sh、archive-handoff.sh（done 歸檔執行：status Edit→成對 git mv→僅具體路徑暫存，掃 index 聚合 todo 三形進訊息與 pathspec、尾端印引用偵測，印出帶兩形 pathspec 的待確認 commit 指令、不 commit；`--precheck` 印來源 todo 雙向比對候選；`--park` 停放待上線／`--unpark` 退回待確認為頂層原地修改，混合去向時 stdout 仍一行、多個 commit 以 `&&` 串接，訊息 `docs: 停放待上線`／`docs: 退回待確認`／`docs: 歸檔交接`）；new-handoff-reply.sh 每次產檔在 stderr 印一行上線指引
+    tests/             → pytest，archive-handoff.sh 的停放、退回、歸檔與混合去向實跑測試（暫存 git repo、bash 3.2 相容、統計檔隔離）
   todo/                → CE 副作用 TODO 清單管理原語（v0.4.0，見 ADR 013）
     SKILL.md           → add／list／done／rm 子指令，管理 docs/todos/ 一檔一項技術債（done 含殘項清點；done／rm 歸檔經 archive-todo.sh 腳本化，印待確認 commit 指令、不主動 commit）
     scripts/           → new-todo.sh、archive-todo.sh（todo 歸檔執行：status Edit＋依據回填→untracked 前置 add→git mv→add 目的地；`--done`／`--rm` 單一終態、`--from-handoff` 抑制指令輸出交由 archive-handoff.sh 聚合）
   kunsu-init/          → 軍師 scaffolding
-    SKILL.md           → 訪談→查證→產檔→vault→git→註冊表主流程＋add-project（申請審核制；②-c 環境版本規則遷移偵測——錨句偵測、唯讀列出環境限制段含版本號的行、不覆寫既有環境版本正本）＋remove-project（整筆移除）＋sync-rules（既有軍師補範本規則，執行同一段 ②-c，ADR 006 Decision 5 修訂註記）子指令（v0.11.0）
+    SKILL.md           → 訪談→查證→產檔→vault→git→註冊表主流程＋add-project（申請審核制；②-c 環境版本規則遷移偵測——錨句偵測、唯讀列出環境限制段含版本號的行、不覆寫既有環境版本正本）＋remove-project（整筆移除）＋sync-rules（既有軍師補範本規則，執行同一段 ②-c，ADR 006 Decision 5 修訂註記）子指令（v0.11.1）
     scripts/registry-merge.sh → 註冊表 read-merge-write（python3）
     scripts/registry-remove.sh → 註冊表 read-remove-write，獨立 exit code 區分冪等略過與成功移除（python3）
     assets/templates/  → 軍師範本（CLAUDE.md／CONCEPTS.md／README／HOME dataview 區塊＋PLACEHOLDERS.md；工作流程第 3 步為條件式線總表——單／兩份交接不立 plan、同線 ≥3 份才由軍師自寫 `docs/plans/` 輕量總表、frontmatter `series` 與交接對齊；「Context 成本紀律」段——蒐集預設派副官、主線程輸出上限、一線一 session、brief 寫法配合委派路由器；工作流程第 1 步問「目標背後的目標」與同類問題第二次出現時提一次收口選項、第 5 步驗收標準優先指名外部裁判＋選附「拉高檢核」四問；副官慣例「環境版本以正本為起點」——引用執行中版本先讀環境版本正本、條件式自建、引用措辭帶查證日與來源層級、環境限制段只留上限；kunsu-env-versions.md 為環境版本正本骨架，只部署、不在 scaffold 時複製）
@@ -41,8 +42,8 @@ skills/                → skill 原始碼
     scripts/scan-applications.sh → 申請信箱掃描＋tripwire（雙側核驗授權歸檔）
     scripts/scan-reports.sh → 上報信箱掃描＋tripwire（結構同 scan-applications.sh）
     scripts/archive-report.sh → 上報歸檔執行（status Edit→untracked 前置 add→git mv→add 目的地，印出帶兩形 pathspec 的待確認 commit 指令、不 commit）
-    scripts/session_hook.py → SessionStart hook：session 啟動（含 /clear）自動注入信箱摘要（ADR 014，複用沙盤分類模組；含 handoff skill 版號變動提示——狀態檔 ~/.claude/kunsu-hook-state.json；子專案行尾附交接依賴圖推導態與最新回覆首句摘錄（「｜摘錄「…」」、空值零後綴）、軍師模式加依賴圖異常一行，建圖失敗只降級該行）
-    scripts/handoff-graph.py → 交接依賴圖 CLI（匯入沙盤 handoff_graph 模組，印 DEP:／DEP_CYCLE:／DEP_UNRESOLVED:／DEP_ANOMALY:／DEP_NONE 固定前綴行供 4a／4b 讀取，`--role` 過濾，一律 exit 0）
+    scripts/session_hook.py → SessionStart hook：session 啟動（含 /clear）自動注入信箱摘要（ADR 014，複用沙盤分類模組；含 handoff skill 版號變動提示——狀態檔 ~/.claude/kunsu-hook-state.json；子專案行尾附交接依賴圖推導態與最新回覆首句摘錄（「｜摘錄「…」」、空值零後綴）、軍師模式加依賴圖異常一行與「待上線 N 份」一行、子專案端不列待上線的交接，建圖失敗只降級該行）
+    scripts/handoff-graph.py → 交接依賴圖 CLI（匯入沙盤 handoff_graph 模組，印 DEP:／DEP_CYCLE:／DEP_UNRESOLVED:／DEP_ANOMALY:／DEP_NONE 與待上線的 `PARKED:<檔名>\t<線別>` 固定前綴行供 4a／4b 讀取，`--role` 過濾，一律 exit 0）
     scripts/uv_reexec.py → 缺 PyYAML 時的自救入口：handoff-graph.py 與 session_hook.py 的 `python3` 缺 PyYAML 且有 uv 時，依檔頭 PEP 723 宣告以 `uv run --script` 重跑一次（`KUNSU_UV_REEXEC` 防重入、無 uv 或 execv 失敗照既有降級路徑）
     scripts/pretooluse_git_guard.py → PreToolUse hook：軍師 repo 攔寬範圍 git add（ADR 017，凍結三形狀＋逃生門＋deny 入統計，fail-open）
     scripts/prompt_inbox_hook.py → UserPromptSubmit hook：軍師 repo 每句提問掃三信箱未 commit 新件，一行注入（首次列名、之後計數、輪替每份恰點名一次；自跑 git status 不呼叫 scan 腳本；狀態共用 kunsu-hook-state.json 的 prompt_inbox 鍵、差集自清；斜線指令與非軍師 repo 快退不啟動 git；fail-open，ADR 014 修訂註記）
@@ -60,10 +61,10 @@ skills/                → skill 原始碼
     launchd/           → kunsu-dashboard.plist.template（使用者親手安裝的 LaunchAgent 範本，只含 RunAtLoad 等五個白名單鍵，consistency-check R 項檢查）
     SKILL.md           → 純安裝／啟動說明，不涉及觸發語
     requirements.txt   → fastapi／uvicorn[standard]／PyYAML／markdown-it-py（唯一 pip 依賴；markdown-it-py 為全文頁渲染，缺席降級）
-    app/               → registry.py／kunsu_scan.py／subrepo_status.py（含最新回覆首句摘錄唯讀擷取，display-only）／todo_status.py／handoff_graph.py（交接依賴圖：頂層＋archive 建圖、直接邊推導可開工／等依賴、Tarjan 循環、無法解析與異常顯式回報——三消費端單一來源）／handoff_graph_html.py（inline SVG 分層排版、dlabel 標籤、錨點、活節點 >8 降級文字清單）／board_model.py（看板模型：持球者泳道 × 狀態欄的卡片歸屬與異常彙整，純函式、分類零改動）／board_html.py（看板頁 `/` 與 archive 頁 `/archive` 渲染，`kb-` class 前綴，不匯入 main）／html_common.py（各頁共用輔助：頁面骨架、讀檔、錨點、verify 標籤、停留天數）／markdown_render.py（全文頁 Markdown 伺服器端渲染：markdown-it-py `html=False` 轉義原始 HTML、預設 validateLink 擋 `javascript:`，frontmatter 鍵值表逐值 escape；匯入失敗降級 `<pre>`）／handoff_detail.py（全文頁資料模型：`f` 路徑守門——四允許目錄＋單層 `.md`＋resolve 核對擋 symlink、同串回覆依 `in_reply_to` 舊→新；純讀檔不呼叫掃描）／board_html.py 另含四組配色主題（墨與朱預設／沙盤／青瓷／夜戰，`html[data-kb-theme]` 覆寫 `:root` 色票，欄首與格子底色綁狀態）與主題切換鈕，html_common.THEME_SCRIPT 為頁面唯一 JS（localStorage 持久、伺服器零狀態）／board_routes.py（APIRouter：`/` 看板、`/archive`、`/handoff` 全文頁（`k` 不命中與 `f` 不合法皆 404），看板以 `MAILBOX_ONLY_SCRIPTS` 呼叫 scan_kunsu 跳過 scan-replies.sh；不匯入 main）／registry.py（load_registry 與 registry 路徑、角色輔助，供兩路由模組共用）／main.py（`/overview` 原彙整頁與 include_router；原彙整頁含頁首快速導覽：每軍師一行目錄名連結跳至分組與子專案卡片，錨點 `nav-<軍師>--<子專案>-<雜湊>` 掛 `<details>` 內容區使收合分組自動展開）
+    app/               → registry.py／kunsu_scan.py／subrepo_status.py（含最新回覆首句摘錄唯讀擷取，display-only；本體 status 為待上線者收進第四清單 `awaiting_release`、蓋過回覆分類）／todo_status.py／handoff_graph.py（交接依賴圖：頂層＋archive 建圖、直接邊推導可開工／等依賴（待上線視同依賴已滿足，`STATUS_AWAITING_RELEASE` 常數供其他模組匯入）、Tarjan 循環、無法解析與異常顯式回報——三消費端單一來源）／handoff_graph_html.py（inline SVG 分層排版、dlabel 標籤、錨點、活節點 >8 降級文字清單）／board_model.py（看板模型：持球者泳道 × 狀態欄的卡片歸屬與異常彙整，純函式；軍師泳道第五欄 `release`「待上線」）／board_html.py（看板頁 `/` 與 archive 頁 `/archive` 渲染，`kb-` class 前綴，不匯入 main）／html_common.py（各頁共用輔助：頁面骨架、讀檔、錨點、verify 標籤、停留天數）／markdown_render.py（全文頁 Markdown 伺服器端渲染：markdown-it-py `html=False` 轉義原始 HTML、預設 validateLink 擋 `javascript:`，frontmatter 鍵值表逐值 escape；匯入失敗降級 `<pre>`）／handoff_detail.py（全文頁資料模型：`f` 路徑守門——四允許目錄＋單層 `.md`＋resolve 核對擋 symlink、同串回覆依 `in_reply_to` 舊→新；純讀檔不呼叫掃描）／board_html.py 另含四組配色主題（墨與朱預設／沙盤／青瓷／夜戰，`html[data-kb-theme]` 覆寫 `:root` 色票，欄首與格子底色綁狀態）與主題切換鈕，html_common.THEME_SCRIPT 為頁面唯一 JS（localStorage 持久、伺服器零狀態）／board_routes.py（APIRouter：`/` 看板、`/archive`、`/handoff` 全文頁（`k` 不命中與 `f` 不合法皆 404），看板以 `MAILBOX_ONLY_SCRIPTS` 呼叫 scan_kunsu 跳過 scan-replies.sh；不匯入 main）／registry.py（load_registry 與 registry 路徑、角色輔助，供兩路由模組共用）／main.py（`/overview` 原彙整頁與 include_router；原彙整頁另列「待上線」一組；原彙整頁含頁首快速導覽：每軍師一行目錄名連結跳至分組與子專案卡片，錨點 `nav-<軍師>--<子專案>-<雜湊>` 掛 `<details>` 內容區使收合分組自動展開）
     tests/             → pytest（回覆首句摘錄測試自 test_subrepo_status.py 拆至 test_subrepo_status_reply_excerpt.py）
 scripts/kc.fish        → kunsu claude 啟動函式（fish autoload；依 registry 自動以命名慣例 `-n` 啟動，`--slot <後綴>` 產生 `<慣例名>.<後綴>` 區分同資料夾多 session，部署至 ~/.config/fish/functions/）
-scripts/consistency-check.sh → 跨檔案一致性機械檢查（版號鏈、值域副本、定型文字實跑比對、install 覆蓋、分類詞對映、live 軍師 WARN 級抽查）
+scripts/consistency-check.sh → 跨檔案一致性機械檢查（版號鏈、值域副本、定型文字實跑比對、install 覆蓋、分類詞對映、交接本體 status 值域、live 軍師 WARN 級抽查）
 scripts/session-cost.sh → 單一 session transcript 的 token 流向分析（主線程 cache 讀／寫／輸出、各工具回傳文字佔比、副官在 opus／sonnet／haiku 三價位的等值費用），供檢核範本「Context 成本紀律」是否被遵守
 install.sh             → 部署至 ~/.claude/skills/ 與 ~/.agents/skills/（Codex，偵測 ~/.codex/ 才啟用；預設 copy 並寫 .kunsu-origin 標記、--link 開發模式、--adopt 採納舊版無標記部署；pre-flight 對非 kunsu 產物整批中止）
 ```
@@ -75,7 +76,7 @@ install.sh             → 部署至 ~/.claude/skills/ 與 ~/.agents/skills/（C
 | [docs/README.md](docs/README.md) | 文件中心主索引 |
 | [docs/playbooks/end-to-end-workflow.md](docs/playbooks/end-to-end-workflow.md) | 操作教學：端到端工作流程（README 只留門面摘要） |
 | [docs/playbooks/dashboard.md](docs/playbooks/dashboard.md) | 操作教學：軍師沙盤安裝與頁面導覽 |
-| [docs/adr/](docs/adr/) | ADR 001–020；status 以各檔 frontmatter 為準（現僅 016 為 proposed，其餘 accepted） |
+| [docs/adr/](docs/adr/) | ADR 001–021；status 以各檔 frontmatter 為準（現全數 accepted） |
 
 ## 開發狀態
 
@@ -102,6 +103,9 @@ install.sh             → 部署至 ~/.claude/skills/ 與 ~/.agents/skills/（C
 - 環境版本正本規則的喚起率觀察（2026-11-22）：規則為純文字、無工具提示（使用者選定），本專案有同形失效先例（2026-09-28 條件式線總表 139 次產檔零喚起）。觀察方式——各軍師以 sync-rules 補上規則後，檢查新發交接是否出現未連結正本的執行中版本號；出現即代表文字規則不足，屆時重啟「刷新正本的獨立指令」或提示機制的另案評估。骨架格式源自尚未經實際引用的 ebook 藍本，格式若需調整，骨架、consistency-check U 項與 ②-c-4 差異項須一起改。
 - 投遞檔已 commit 漏收偵測（遺漏提醒）——[計畫](docs/plans/2026-07-24-002-feat-committed-orphan-detection-plan.md)七個實作單元皆未執行（2026-11-24 查證：`scan-committed-orphans.sh` 不存在，沙盤與 kunsu-inbox 無對應段落），計畫 frontmatter 標 `status: deferred`。需求為預防性——面向「環境主動 auto-commit 軍師 repo 工作樹」使未 commit 即新件的訊號消失的情境，[需求文件](docs/brainstorms/2026-07-24-committed-orphan-detection-requirements.md)記載當時無實際漏收案例。重啟條件：出現實際漏收，或 kunsu 公開給會 auto-commit 的環境使用。重啟時計畫須先修訂——U1 的「ADR candidate 014」編號已被 SessionStart hook 佔用，且計畫早於 ADR 017／018 與看板化，沙盤與 kunsu-inbox 的整合點已變。
 - 產檔查重的觀察項（2026-09-01）：時間窗天數／筆數上限現為腳本頂部常數（14 天／8 筆），依實際使用噪訊比再調；上報查重（new-report.sh）與 reply 側維持不查重的界線照舊。
+- 回覆上線指引的喚起率觀察（2026-12-16，ADR 021）：指引只掛在 `new-handoff-reply.sh` 的 stderr 與 handoff SKILL 的 reply 段。觀察方式——檢查新回覆中，內文寫明只等上線決定、`status` 卻仍標 `partial` 的比例；比例偏高代表腳本提示不足，屆時再評估加強提示的形式。
+- 待上線交接的新回覆被 commit 卻未重新驗收（2026-12-16，ADR 021 威脅模型）：待上線的交接持續滿足依賴，新回覆一旦被 commit 就沒有其他訊號提醒重新驗收。與「投遞檔已 commit 漏收偵測」同源，出現實例再評估，可與該計畫的重啟一併處理。
+- 既有軍師 CLAUDE.md 的待上線規則文字（2026-12-16）：工具不寫入既有軍師，由使用者依 [playbook](docs/playbooks/end-to-end-workflow.md) 的「既有軍師套用待上線規則」對照文字親手套用；套用前一致性檢查 H 項對該軍師發 WARN，套用前的軍師 session 可能依舊規則拒絕標記待上線。
 
 ### 相關資產（唯讀參考）
 

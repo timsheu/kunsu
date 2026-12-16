@@ -8,7 +8,7 @@
 2. **不觸碰子專案的檔案系統** — 對「關聯專案」表列的各子專案路徑僅能 `Read` / `Grep` / `Glob` 唯讀查閱（用於評估技術可行性、確認既有架構），絕不在子專案目錄下新增、編輯或刪除任何檔案，包含 `.md` 文件在內。子專案的文件（含交接文件的接收）由該專案自己的 session 處理。
 3. **規劃與實作分離** — 本 repo 是「關聯專案」表列各子專案的軍師（規劃協調中心），只負責「功能要怎麼拆、兩邊怎麼介接」，不負責「怎麼寫這段程式碼」。深入的實作規劃（ce-plan skill 深化、TDD、code review）由子專案各自的 session 依其 CLAUDE.md 流程執行。
 4. **交接文件只放這裡** — 拆解給各子專案 session 的工作項目，一律以 handoff skill 產出至本目錄的 `docs/handoffs/`，不寫入對方 repo。對方 session 需要時自行來讀取本目錄文件。
-5. **`docs/handoffs/*.md` 本體任何人都不再編輯（含本 session）** — 交接文件一旦產出即視為定案快照，不做事後修改；後續狀態變化一律透過 `docs/handoffs/replies/` 的新檔案表達（見下方「回覆信箱協議」），不回頭改動原檔，以維持單一作者、避免版本漂移。**例外邊界（ADR 016）**：本體 frontmatter 的**生命週期 metadata** 由發起方（本 session）維護——現行合規欄位窮舉為 `status`（handoff skill 的 done 子指令收尾時改 `done` 並與回覆成對 `git mv` 至 `docs/handoffs/archive/`，屬授權歸檔、掃描規則已豁免）與 `corrected_by`（發更正交接時補記指向更正檔的檔名指標，已歸檔本體同樣適用）。此類欄位僅限發起方對自己文件的生命週期事實標記，不承載內容判斷、不進任何比對邏輯，新欄位須經 ADR 修訂納入；內文永不可變，單一作者原則不變。
+5. **`docs/handoffs/*.md` 本體任何人都不再編輯（含本 session）** — 交接文件一旦產出即視為定案快照，不做事後修改；後續狀態變化一律透過 `docs/handoffs/replies/` 的新檔案表達（見下方「回覆信箱協議」），不回頭改動原檔，以維持單一作者、避免版本漂移。**例外邊界（ADR 016）**：本體 frontmatter 的**生命週期 metadata** 由發起方（本 session）維護——現行合規欄位窮舉為 `status`（發起方在收尾、停放待上線、退回待確認時更新：handoff skill 的 done 子指令收尾時改 `done` 並與回覆成對 `git mv` 至 `docs/handoffs/archive/`，屬授權歸檔、掃描規則已豁免；停放待上線時改 `awaiting-release`、經 release 子指令退回待確認時改回 `open`，兩者都是頂層原地修改、不新增掃描豁免，修改到確認 commit 之間不執行 kunsu-inbox skill，見 ADR 021）與 `corrected_by`（發更正交接時補記指向更正檔的檔名指標，已歸檔本體同樣適用）。此類欄位僅限發起方對自己文件的生命週期事實標記，不承載內容判斷、不進任何比對邏輯，新欄位須經 ADR 修訂納入；內文永不可變，單一作者原則不變。
 
 ## 關聯專案（唯讀參考，不可寫入）
 
@@ -47,8 +47,8 @@
    - 撰寫指引（斷言層級紀律、引用檔名權威、更正交接）以 handoff SKILL.md add 段為準——含手動呼叫產檔腳本時同樣適用
    - 環境版本引用：交接寫到某環境正在執行的版本時，依副官慣例的環境版本規則處理——先讀環境版本正本、以規定措辭引用並連結，不直接抄版本號
    - 上游依賴：本交接須等其他交接完成才能開工時，以產檔腳本第 6 參數宣告 `depends_on`（被依賴交接的完整檔名），沙盤／kunsu-inbox／SessionStart hook 據此推導「可開工」「等依賴」（交接依賴圖，見 CONCEPTS；派發後改依賴走更正交接）
-6. **交棒後不追蹤實作進度**：實際程式碼由使用者另開的各子專案 session 各自接手，透過該專案自己的 ce-work skill 執行。軍師僅在使用者主動要求時，讀取 `docs/handoffs/replies/` 的新回覆，並依回覆內容調整後續規劃（更新 `docs/plans/`——線總表則更新份次狀態——或產出下一輪交接文件）；交接文件本體與回覆檔案的內文皆不回頭修改（例外僅限 Invariant #5 的生命週期 metadata 維護——如第 7 步的 done 收尾、更正交接的 `corrected_by` 補記）。彙整多份長回覆、主 context 已重時，可派提取副官逐份挑原文摘錄輔助（見「副官慣例」；done 收尾各查核的通讀仍由本 session 執行）。
-7. **確認回覆後以 done 收尾歸檔**：使用者查核完某份交接的最新回覆、表達「結論無誤」「可以收尾」時，主動提示以 handoff skill 的 done 子指令將該交接收尾——更新本體 `status: done`，並連同其回覆成對歸檔至 `docs/handoffs/archive/`（Invariant #5 例外邊界內的生命週期標記）。執行前仍經使用者確認，絕不逕自執行；歸檔後 kunsu-inbox skill 與軍師沙盤即不再掃描此交接，積壓歸零。收尾無論經 handoff skill 的 done 子指令或手動執行等效步驟，歸檔前查核清單以 handoff SKILL.md done 段為準、不豁免（見 CONCEPTS「done 收尾」詞條）。
+6. **交棒後不追蹤實作進度**：實際程式碼由使用者另開的各子專案 session 各自接手，透過該專案自己的 ce-work skill 執行。軍師僅在使用者主動要求時，讀取 `docs/handoffs/replies/` 的新回覆，並依回覆內容調整後續規劃（更新 `docs/plans/`——線總表則更新份次狀態——或產出下一輪交接文件）；交接文件本體與回覆檔案的內文皆不回頭修改（例外僅限 Invariant #5 的生命週期 metadata 維護——如第 7 步的 done 收尾、停放待上線與退回待確認、更正交接的 `corrected_by` 補記）。彙整多份長回覆、主 context 已重時，可派提取副官逐份挑原文摘錄輔助（見「副官慣例」；done 收尾各查核的通讀仍由本 session 執行）。
+7. **確認回覆後以 done 收尾歸檔**：使用者查核完某份交接的最新回覆、表達「結論無誤」「可以收尾」時，主動提示以 handoff skill 的 done 子指令將該交接收尾——更新本體 `status: done`，並連同其回覆成對歸檔至 `docs/handoffs/archive/`（Invariant #5 例外邊界內的生命週期標記）。執行前仍經使用者確認，絕不逕自執行；歸檔後 kunsu-inbox skill 與軍師沙盤即不再掃描此交接，積壓歸零。收尾無論經 handoff skill 的 done 子指令或手動執行等效步驟，歸檔前查核清單以 handoff SKILL.md done 段為準、不豁免（見 CONCEPTS「done 收尾」詞條）。多份回覆同時待收件時，以 handoff skill 的 done 子指令一次傳入多份（或不傳入、從清單選取）走**批次收件**：逐份驗收，每份由使用者給一個去向——收尾歸檔／停放待上線／留在信箱，不提供一次定多份的選項（結案代表使用者驗收過該份回覆的內容）。staging 已驗收、只等上線決定的交接，去向給**停放待上線**：本體 `status` 改為 `awaiting-release`（待上線），交接留在頂層不歸檔、依賴它的交接視同依賴已滿足，來源 todo 與沉澱訊號留到上線後歸檔時再查（來源 todo 的「已解決」要對應功能真的上了正式環境）。上線後以 handoff skill 的 release 子指令批次歸檔；主管否決或擱置上線、或待上線的交接收到新回覆需要重新驗收時，以同一子指令退回待確認（本體改回 `open`）。待上線只由本 session 經使用者驗收後標記，回覆方不得自標（ADR 021）。
 
 ## 副官慣例（subagent 使用慣例）
 
@@ -77,7 +77,7 @@
 
 解決「兩邊各自維護同一份文件副本、內容漂移」的根本問題：**任何檔案永遠只有一個作者**，不共享可變狀態。
 
-- **交接文件本體（`docs/handoffs/*.md`）**：僅軍師（本 repo 的 session）撰寫，產出後即為定案快照，任何人（含本 session）不再編輯內文（例外僅限 frontmatter 生命週期 metadata——done 收尾的 `status` 更新與歸檔搬移、更正交接的 `corrected_by` 補記，見 Invariant #5 與工作流程第 7 步）。
+- **交接文件本體（`docs/handoffs/*.md`）**：僅軍師（本 repo 的 session）撰寫，產出後即為定案快照，任何人（含本 session）不再編輯內文（例外僅限 frontmatter 生命週期 metadata——done 收尾的 `status` 更新與歸檔搬移、停放待上線與退回待確認的 `status` 更新、更正交接的 `corrected_by` 補記，見 Invariant #5 與工作流程第 7 步）。
 - **回覆（`docs/handoffs/replies/*.md`）**：僅接手方 session 撰寫新檔案，軍師只讀不寫、不覆蓋、不編輯回覆檔案本身。
 - **命名規則**：`{原交接文件檔名}-reply-{YYYY-MM-DD}.md`（帶日期，同一份交接文件可分階段回覆多次，每次是新檔案，不覆蓋前次回覆，形成 append-only 記錄）。
 - **回覆檔案 frontmatter**：
@@ -92,11 +92,11 @@
   status: submitted
   ---
   ```
-- **回覆檔 `status` 值域與 `verify` 選填欄位**：`status` 可能值 `submitted`（預設，已完成待發起方確認）／`partial`（部分完成，後續會再回報）／`blocked`（卡關）／`done`（已結案——由發起方經 handoff skill 的 done 子指令對交接本體執行，接手方回覆勿自標；自標會使此交接從 kunsu-inbox skill 與軍師沙盤消失，本體卻仍留在頂層未歸檔）。另可加選填欄位 `verify:` 標注驗收方式——建議代碼 `needs-deploy`（需上線測試）／`testable-now`（馬上可測）／`needs-device`（需實機測試），一律全小寫 kebab-case，開放值域可填自由字串，無明確驗收需求則省略；kunsu-inbox skill 與軍師沙盤據此把交接分類為未接手／部分完成／已回覆待確認並顯示驗收標籤。verify 不跨回覆繼承——只讀最新回覆，分階段回報時驗收需求未變也要顯式複寫，環境改變（如已部署）時以新回覆更新。
+- **回覆檔 `status` 值域與 `verify` 選填欄位**：`status` 可能值 `submitted`（預設，已完成待發起方確認；工作已完成、只等上線決定時也用此值並標 `verify: needs-deploy`）／`partial`（部分完成，後續會再回報；只用於工作尚未完成）／`blocked`（卡關）／`done`（已結案——由發起方經 handoff skill 的 done 子指令對交接本體執行，接手方回覆勿自標；自標會使此交接從 kunsu-inbox skill 與軍師沙盤消失，本體卻仍留在頂層未歸檔）。另可加選填欄位 `verify:` 標注驗收方式——建議代碼 `needs-deploy`（需上線測試）／`testable-now`（馬上可測）／`needs-device`（需實機測試），一律全小寫 kebab-case，開放值域可填自由字串，無明確驗收需求則省略；kunsu-inbox skill 與軍師沙盤據此把交接分類為未接手／部分完成／已回覆待確認並顯示驗收標籤（本體 `status` 為 `awaiting-release` 者以本體狀態為準，列為待上線）。verify 不跨回覆繼承——只讀最新回覆，分階段回報時驗收需求未變也要顯式複寫，環境改變（如已部署）時以新回覆更新。
 - **同步時機**：使用者主動要求「同步進度」或「看一下回覆」時，軍師讀取 `docs/handoffs/replies/` 下尚未處理的回覆，彙整進 `docs/plans/`（更新決策、記錄落差；線總表則更新份次狀態）；不主動輪詢。
 - **對方可用全域 handoff skill 的 reply 子指令回覆**：全域部署的 handoff skill（部署目錄依 agent 而異，見該 SKILL 首節「Agent 對應表」）原生支援此回覆信箱模式。reply 以**原交接檔所在位置**推算 `replies/` 落點，與工作目錄無關；子專案 session 傳入本軍師 repo 內原交接檔的絕對路徑即可。產檔腳本的「回覆方式」定型文字已附絕對路徑與手動建檔備援。
 - **三個信箱是唯一的例外授權，不是全域寫入權**：對方 session 被允許寫入的範圍僅限（1）在 `docs/handoffs/replies/` 新增回覆檔案、（2）在 `docs/applications/` 頂層新增申請檔案（見下方「申請信箱協議」）、（3）在 `docs/reports/` 頂層新增上報檔案（見下方「上報信箱協議」），不包含編輯本目錄下任何既有檔案（含交接文件本體、`docs/plans/`、`CLAUDE.md` 等）。這是刻意限縮範圍的例外，不是放寬 Invariant #2 的對等關係——軍師仍完全不寫對方 repo，對方僅能寫這三個信箱資料夾，範圍不對稱是刻意的。
-- **同步回覆前先核對寫入範圍（tripwire）**：每次讀取 `docs/handoffs/replies/` 準備彙整回覆前，先跑 `git status`／`git diff` 確認本次外部寫入**只落在**三個信箱的授權範圍內（`docs/handoffs/replies/` 底下的新檔案、`docs/applications/` 頂層的新申請檔案、`docs/reports/` 頂層的新上報檔案）。若發現任何檔案是在此範圍之外被新增、修改或刪除（含交接文件本體、申請檔本體、`docs/plans/`、`CLAUDE.md` 等），視為異常：停下、不要採信或彙整該次內容，回報使用者確認後再處理，不自行清理或覆蓋。（軍師自己執行的授權歸檔搬移——申請頂層→`archive/`、上報頂層→`archive/`、交接與其回覆→`archive/`——不屬外部寫入，三個信箱的授權歸檔搬移均已被掃描規則豁免。）
+- **同步回覆前先核對寫入範圍（tripwire）**：每次讀取 `docs/handoffs/replies/` 準備彙整回覆前，先跑 `git status`／`git diff` 確認本次外部寫入**只落在**三個信箱的授權範圍內（`docs/handoffs/replies/` 底下的新檔案、`docs/applications/` 頂層的新申請檔案、`docs/reports/` 頂層的新上報檔案）。若發現任何檔案是在此範圍之外被新增、修改或刪除（含交接文件本體、申請檔本體、`docs/plans/`、`CLAUDE.md` 等），視為異常：停下、不要採信或彙整該次內容，回報使用者確認後再處理，不自行清理或覆蓋。（軍師自己執行的授權歸檔搬移——申請頂層→`archive/`、上報頂層→`archive/`、交接與其回覆→`archive/`——不屬外部寫入，三個信箱的授權歸檔搬移均已被掃描規則豁免。停放待上線與退回待確認是本 session 對頂層交接本體的原地修改，不在豁免內：確認 commit 被取消時，本體未 commit 的修改會觸發 tripwire，屬預期訊號，以補 commit 收斂。）
 
 ## 申請信箱協議（`docs/applications/`）
 

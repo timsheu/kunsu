@@ -18,6 +18,14 @@ test_handoff_graph.py — skills/kunsu-dashboard/app/handoff_graph.py 的單元�
   - docs/handoffs/ 不存在 → 空結果
   - Covers AE7. 更正交接 Y 帶 depends_on: [C]、B 帶 corrected_by: Y → B 的邊不變
   - corrected_by 兩元素 block 列表 → tuple 兩元素、無錯誤
+
+待上線（awaiting-release）語意：
+  - B 依賴待上線的 A → B ready，A 不入 derived／active
+  - A 另有回覆 → B 仍 ready（依賴圖不讀回覆）
+  - status 大小寫與空白變體視同待上線；done 的既有比對不變
+  - 頂層待上線的 is_done 為 False；archive 內待上線仍為已歸檔未標 done 異常
+  - 環中有待上線節點 → 該環不回報
+  - 節點讀本體 frontmatter 的 series（缺省／空白為 None，其餘 str 正規化）
 """
 
 from pathlib import Path
@@ -27,6 +35,7 @@ from app.handoff_graph import (
     ANOMALY_DUPLICATE,
     DERIVED_READY,
     DERIVED_WAITING,
+    STATUS_AWAITING_RELEASE,
     STATUS_UNKNOWN,
     UNRESOLVED_BAD_TYPE,
     UNRESOLVED_NOT_FOUND,
@@ -54,8 +63,9 @@ def make_handoff(
     depends_on: str | None = None,
     corrected_by: str | None = None,
     to_role: str = "backend",
+    series: str | None = None,
 ) -> Path:
-    """depends_on／corrected_by 以原始 YAML 片段傳入（含 flow／block 兩形）。"""
+    """depends_on／corrected_by／series 以原始 YAML 片段傳入（含 flow／block 兩形）。"""
     lines = [
         "---",
         f"title: {Path(filename).stem}",
@@ -70,6 +80,8 @@ def make_handoff(
         lines.append(f"depends_on: {depends_on}")
     if corrected_by is not None:
         lines.append(f"corrected_by: {corrected_by}")
+    if series is not None:
+        lines.append(f"series: {series}")
     lines += ["---", "", f"# {Path(filename).stem}", "", "內文。", ""]
     path = directory / filename
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -257,3 +269,95 @@ class TestCorrection:
         r = get_handoff_graph(str(kunsu))
         assert r.nodes[B].corrected_by == (Y, C)
         assert r.errors == []
+
+
+# ── 待上線 ──────────────────────────────────────────────────────────────────────
+
+class TestAwaitingRelease:
+    def test_constant_literal(self):
+        assert STATUS_AWAITING_RELEASE == "awaiting-release"
+
+    def test_dependency_on_awaiting_release_is_satisfied(self, tmp_path):
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, status="awaiting-release")
+        make_handoff(top, B, depends_on=f"[{A}]")
+        r = get_handoff_graph(str(kunsu))
+        assert r.derived[B] == DERIVED_READY
+        assert B not in r.waiting_on
+        assert A not in r.derived and A not in r.active_nodes
+        assert r.anomalies == []
+
+    def test_new_reply_to_awaiting_release_does_not_change_dependency(self, tmp_path):
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, status="awaiting-release")
+        make_handoff(top, B, depends_on=f"[{A}]")
+        reply = top / "replies" / f"{A[:-3]}-reply-2026-09-05.md"
+        reply.write_text("---\ntitle: r\nstatus: partial\n---\n\n新回覆。\n", encoding="utf-8")
+        r = get_handoff_graph(str(kunsu))
+        assert r.derived[B] == DERIVED_READY
+        assert A not in r.derived
+
+    def test_status_case_and_whitespace_variants(self, tmp_path):
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, status='"Awaiting-Release "')
+        make_handoff(top, B, depends_on=f"[{A}]")
+        r = get_handoff_graph(str(kunsu))
+        assert r.nodes[A].is_awaiting_release is True
+        assert r.derived[B] == DERIVED_READY
+        assert A not in r.derived
+
+    def test_done_comparison_keeps_existing_exact_match(self, tmp_path):
+        """done 沿用既有比對（只去空白、不轉小寫）：大寫 Done 仍不算 done。"""
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, status="Done")
+        make_handoff(top, B, depends_on=f"[{A}]")
+        r = get_handoff_graph(str(kunsu))
+        assert r.nodes[A].is_done is False
+        assert r.nodes[A].is_awaiting_release is False
+        assert r.derived[B] == DERIVED_WAITING
+
+    def test_top_level_awaiting_release_is_not_done(self, tmp_path):
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, status="awaiting-release")
+        r = get_handoff_graph(str(kunsu))
+        node = r.nodes[A]
+        assert node.is_done is False
+        assert node.is_awaiting_release is True
+        assert node.satisfies_dependency is True
+
+    def test_satisfies_dependency_truth_table(self, tmp_path):
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, status="done")
+        make_handoff(top, B, status="open")
+        r = get_handoff_graph(str(kunsu))
+        assert r.nodes[A].satisfies_dependency is True
+        assert r.nodes[A].is_awaiting_release is False
+        assert r.nodes[B].satisfies_dependency is False
+
+    def test_archived_awaiting_release_is_still_anomaly(self, tmp_path):
+        kunsu, top, archive = setup_kunsu(tmp_path)
+        make_handoff(archive, A, status="awaiting-release")
+        make_handoff(top, B, status="open", depends_on=f"[{A}]")
+        r = get_handoff_graph(str(kunsu))
+        assert any(a.filename == A and a.kind == ANOMALY_ARCHIVED_NOT_DONE for a in r.anomalies)
+        # archive 內的待上線狀態不可信：依賴它的交接維持等依賴
+        assert r.nodes[A].satisfies_dependency is False
+        assert r.derived[B] == DERIVED_WAITING
+
+    def test_cycle_with_awaiting_release_member_is_not_reported(self, tmp_path):
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, status="awaiting-release", depends_on=f"[{B}]")
+        make_handoff(top, B, depends_on=f"[{A}]")
+        r = get_handoff_graph(str(kunsu))
+        assert r.cycles == []
+        assert r.derived[B] == DERIVED_READY
+
+    def test_series_read_from_frontmatter(self, tmp_path):
+        kunsu, top, _ = setup_kunsu(tmp_path)
+        make_handoff(top, A, series="login-revamp")
+        make_handoff(top, B)
+        make_handoff(top, C, series='"  "')
+        r = get_handoff_graph(str(kunsu))
+        assert r.nodes[A].series == "login-revamp"
+        assert r.nodes[B].series is None
+        assert r.nodes[C].series is None

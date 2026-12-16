@@ -213,3 +213,29 @@ def test_section_open_only_when_waiting_or_issues(tmp_path):
     _mk(top, C, depends_on=f"[{B}]")
     out = html_dependency_section(str(k), get_handoff_graph(str(k)))
     assert '<details class="dep-graph" open>' in out
+
+
+def test_awaiting_release_upstream_is_drawn_with_own_label_and_style(tmp_path):
+    k, top, archive = _kunsu(tmp_path)
+    _mk(top, A, status="awaiting-release", title="parked-a")
+    _mk(archive, C, status="done", title="done-c")
+    _mk(top, B, depends_on=f"[{A}, {C}]", title="live-b")
+    svg = render_svg(get_handoff_graph(str(k)), str(k))
+    assert "parked-a" in svg
+    assert ">待上線</text>" in svg
+    import re
+    # 以節點標題定位各自的 rect 填色，待上線與 done 的樣式不得相同
+    def fill_of(title: str) -> str:
+        m = re.search(r'<rect [^>]*fill="(#[0-9a-f]{6})"[^>]*/><title>[^<]*</title>'
+                      rf'<text [^>]*>{title}</text>', svg)
+        assert m, title
+        return m.group(1)
+    assert fill_of("parked-a") != fill_of("done-c")
+    assert ">done</text>" in svg  # done 節點仍顯示 done
+
+
+def test_awaiting_release_without_live_downstream_is_not_drawn(tmp_path):
+    k, top, _ = _kunsu(tmp_path)
+    _mk(top, A, status="awaiting-release", title="parked-a")
+    _mk(top, B, title="live-b")
+    assert render_svg(get_handoff_graph(str(k)), str(k)) == ""

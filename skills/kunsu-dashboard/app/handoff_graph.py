@@ -14,13 +14,16 @@ session_hook.py）與 kunsu-inbox CLI（kunsu-inbox/scripts/handoff-graph.py）�
 `depends_on` 若被當成「無依賴」，等依賴會靜默變成可開工。
 
 推導規則（需求 R22／R23／R25，見 docs/brainstorms/2026-09-08-handoff-dependency-dag-requirements.md）：
-  - 依賴滿足判準＝被依賴本體 `status: done`，位置無關（頂層已 Edit 為 done 尚未
-    git mv 的中間態算滿足；archive/ 內非 done 為異常、不算滿足）。
+  - 依賴滿足判準＝被依賴本體 `status: done` 或 `status: awaiting-release`（待上線：
+    工作已交付、等部署驗收，視同依賴已滿足；待上線只在頂層算滿足），done 位置無關（頂層已 Edit 為 done 尚未
+    git mv 的中間態算滿足；archive/ 內非 done 為異常、不算滿足，含 archive 內的待上線）。
+    待上線節點不入 derived、不入 active；依賴圖不讀回覆，待上線節點之後收到新回覆
+    不改變依賴滿足。
   - 只看直接邊，不算傳遞閉包：全部直接依賴滿足 → ready；任一未滿足或無法解析
     → waiting。循環為 advisory 標記，不另立狀態，環上節點自然互等。
   - 孤立節點（無出邊、無入邊）不入 derived——既有交接零 depends_on 時輸出零變化。
-  - 活節點（active_nodes）＝本體非 done 且至少有一條邊（含無法解析邊）的節點；
-    沙盤只畫活節點與其直接 done 上游。
+  - 活節點（active_nodes）＝本體非 done、非待上線且至少有一條邊（含無法解析邊）的節點；
+    沙盤只畫活節點與其直接 done／待上線上游。
   - `depends_on` 指向：不存在→unresolved(not_found)；命中回覆檔名→unresolved(reply_file)；
     自己→忽略不入推導、列入 cycles；重複→去重；純量→單元素列表；非字串元素
     →unresolved(bad_type)；指向解析失敗的本體→已解析但未滿足（不入 unresolved）。
@@ -39,10 +42,11 @@ import yaml  # PyYAML — 列於 requirements.txt
 
 # ── 常數 ────────────────────────────────────────────────────────────────────────
 
-DERIVED_READY = "ready"      # 可開工：全部直接依賴的本體 status: done
+DERIVED_READY = "ready"      # 可開工：全部直接依賴的本體 status 為 done 或待上線
 DERIVED_WAITING = "waiting"  # 等依賴：任一直接依賴未滿足或無法解析
 
 STATUS_DONE = "done"
+STATUS_AWAITING_RELEASE = "awaiting-release"  # 待上線（顯示端一律顯示「待上線」）；其他模組匯入此常數
 STATUS_UNKNOWN = "unknown"   # frontmatter 解析失敗或缺欄位的本體
 
 LOCATION_TOP = "top"
@@ -74,10 +78,25 @@ class HandoffNode:
     location: str                      # LOCATION_TOP／LOCATION_ARCHIVE
     depends_on: tuple[str, ...] = ()   # 正規化後（去重、去空、str()）的宣告；含無法解析者
     corrected_by: tuple[str, ...] = () # display-only（ADR 016）；純量容錯為單元素
+    series: Optional[str] = None       # 線別（display-only，str 正規化；缺省／空白為 None）
 
     @property
     def is_done(self) -> bool:
         return self.status == STATUS_DONE
+
+    @property
+    def is_awaiting_release(self) -> bool:
+        """本體 status 為待上線；比對前去空白並轉小寫（done 的既有比對不受影響）。"""
+        return self.status.strip().lower() == STATUS_AWAITING_RELEASE
+
+    @property
+    def satisfies_dependency(self) -> bool:
+        """作為被依賴方時視同依賴已滿足：本體為 done（位置無關），或頂層的待上線。
+
+        archive/ 內的待上線是異常（歸檔只收 done）：狀態不可信，不算滿足，
+        依賴它的交接維持等依賴，避免與「歸檔未標 done」異常同時出現可開工。
+        """
+        return self.is_done or (self.is_awaiting_release and self.location == LOCATION_TOP)
 
 
 @dataclass(frozen=True)
@@ -112,8 +131,8 @@ class HandoffGraphResult:
     Attributes:
         nodes:        filename → HandoffNode（頂層＋archive 全部本體）。
         edges:        (source, target) 已解析的依賴邊（含指向解析失敗本體者）。
-        active_nodes: 本體非 done 且至少有一條邊（含無法解析邊）的檔名集合。
-        derived:      filename → DERIVED_READY／DERIVED_WAITING；孤立節點與 done 節點不入表。
+        active_nodes: 本體非 done、非待上線且至少有一條邊（含無法解析邊）的檔名集合。
+        derived:      filename → DERIVED_READY／DERIVED_WAITING；孤立節點、done 與待上線節點不入表。
         waiting_on:   filename → 未滿足的直接依賴檔名列表（含無法解析目標），僅 waiting 節點。
         unresolved:   無法解析的邊。
         cycles:       每個循環涉及的檔名列表（含自迴圈的單元素列表）。
@@ -225,6 +244,9 @@ def _read_node(path: Path, location: str, errors: list[ErrorItem]) -> tuple[Hand
     if bad_corr:
         errors.append(ErrorItem(filename, f"corrected_by 含非字串元素：{', '.join(bad_corr)}"))
 
+    series_raw = fm.get("series")
+    series = (str(series_raw).strip() or None) if series_raw is not None else None
+
     node = HandoffNode(
         filename=filename,
         title=str(fm.get("title")) if fm.get("title") is not None else path.stem,
@@ -233,6 +255,7 @@ def _read_node(path: Path, location: str, errors: list[ErrorItem]) -> tuple[Hand
         location=location,
         depends_on=depends,
         corrected_by=corrected,
+        series=series,
     )
     return node, bad_dep
 
@@ -357,14 +380,14 @@ def get_handoff_graph(kunsu_path: str) -> HandoffGraphResult:
 
     for filename in sorted(nodes):
         node = nodes[filename]
-        if node.is_done:
-            continue
+        if node.satisfies_dependency:
+            continue  # done 與待上線節點不入推導
         outgoing = adj.get(filename, [])
         has_edge = bool(outgoing) or incoming.get(filename, 0) > 0 or filename in unresolved_sources
         if not has_edge:
             continue  # 孤立節點：不入 derived、不入 active
         active.add(filename)
-        pending = [t for t in outgoing if not nodes[t].is_done]
+        pending = [t for t in outgoing if not nodes[t].satisfies_dependency]
         pending += unresolved_by_source.get(filename, [])
         if pending:
             derived[filename] = DERIVED_WAITING
@@ -373,7 +396,8 @@ def get_handoff_graph(kunsu_path: str) -> HandoffGraphResult:
             derived[filename] = DERIVED_READY
 
     cycles = _find_cycles(
-        {k: [t for t in v if not nodes[t].is_done] for k, v in adj.items() if not nodes[k].is_done},
+        {k: [t for t in v if not nodes[t].satisfies_dependency]
+         for k, v in adj.items() if not nodes[k].satisfies_dependency},
         self_loops,
     )
 

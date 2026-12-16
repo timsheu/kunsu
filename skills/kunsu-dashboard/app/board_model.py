@@ -1,7 +1,7 @@
 """
 board_model.py — 軍師沙盤看板：持球者泳道 × 狀態欄的卡片歸屬與異常彙整
 
-純函式模組：把單一軍師的既有掃描結果（subrepo_status 三分類、kunsu_scan 信箱
+純函式模組：把單一軍師的既有掃描結果（subrepo_status 三分類與待上線、kunsu_scan 信箱
 新件、handoff_graph 依賴推導、todo_status 技術債）轉成看板模型，不讀 registry、
 不渲染 HTML。唯一的檔案讀取是信箱卡片取申請／上報檔的 frontmatter 標題與日期。
 
@@ -11,6 +11,8 @@ board_model.py — 軍師沙盤看板：持球者泳道 × 狀態欄的卡片歸
   - 最新回覆 partial 或未知值 → 收件角色・進行中
   - 最新回覆 blocked → 軍師・進行中（卡關旗標）
   - 最新回覆 submitted → 軍師・待驗收
+  - 本體 status 為待上線（subrepo_status 的 awaiting_release）→ 軍師・待上線，
+    不論最新回覆為何：等的是上線決定，持球者是軍師
   - 新申請、新上報 → 軍師・待辦
 「等待中」只在尚無回覆且 derived 為等依賴時成立；不在 derived 的孤立或 done 節點
 走一般規則（derived 不是全集）。
@@ -23,7 +25,7 @@ board_model.py — 軍師沙盤看板：持球者泳道 × 狀態欄的卡片歸
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Iterable, Optional
@@ -48,12 +50,14 @@ COL_WAITING = "waiting"
 COL_TODO = "todo"
 COL_DOING = "doing"
 COL_REVIEW = "review"
-COLUMNS: tuple[str, ...] = (COL_WAITING, COL_TODO, COL_DOING, COL_REVIEW)
+COL_RELEASE = "release"
+COLUMNS: tuple[str, ...] = (COL_WAITING, COL_TODO, COL_DOING, COL_REVIEW, COL_RELEASE)
 COLUMN_LABELS: dict[str, str] = {
     COL_WAITING: "等待中",
     COL_TODO: "待辦",
     COL_DOING: "進行中",
     COL_REVIEW: "待驗收",
+    COL_RELEASE: "待上線",
 }
 
 CARD_HANDOFF = "handoff"
@@ -311,6 +315,14 @@ def build_board(
             continue
         add(_handoff_card(h, LANE_KUNSU, COL_REVIEW, graph))
 
+    # 待上線：分類端已以本體狀態蓋過回覆分類；卡片不帶卡關旗標與未知回覆狀態，
+    # 因為回覆狀態已不決定這張卡的去向
+    for h in sub.awaiting_release:
+        if h.filename in top_done:
+            continue
+        card = _handoff_card(h, LANE_KUNSU, COL_RELEASE, graph)
+        add(replace(card, blocked=False, unknown_status=None))
+
     for rel in scan.new_applications:
         add(_mailbox_card(kunsu_path, rel, CARD_APPLICATION))
     for rel in scan.new_reports:
@@ -319,7 +331,12 @@ def build_board(
     # 回覆自標 done：現有分類整筆略過，以依賴圖頂層節點補判（KTD11）
     classified = {
         h.filename
-        for h in (*sub.not_picked_up, *sub.partial_done, *sub.awaiting_confirm)
+        for h in (
+            *sub.not_picked_up,
+            *sub.partial_done,
+            *sub.awaiting_confirm,
+            *sub.awaiting_release,
+        )
     }
     unknown_files = {u.filename for u in sub.unknown_to}
     sub_error_files = {e.filename for e in sub.errors}

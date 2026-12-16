@@ -36,14 +36,19 @@ def make_handoff(
     from_role: str = "ebook-store",
     to_role: str = "my-role",
     created: str = "2026-07-01",
+    status: str = "open",
 ) -> Path:
-    """在 handoffs_dir 建立一份交接文件（含完整 frontmatter）。"""
+    """在 handoffs_dir 建立一份交接文件（含完整 frontmatter）。
+
+    status 為本體 frontmatter 的 status 值（預設 open，既有測試零改動）；
+    以 YAML 雙引號包裹，使含尾端空白的測試值能原樣抵達解析端。
+    """
     content = f"""---
 title: {title}
 from: {from_role}
 to: {to_role}
 created: {created}
-status: open
+status: "{status}"
 ---
 
 交接內容。
@@ -916,3 +921,95 @@ status: submitted
         # 交接文件因找不到相符回覆而歸類為未接手。
         assert len(result.not_picked_up) == 1
         assert len(result.awaiting_confirm) == 0
+
+
+# ── 本體待上線：不論最新回覆為何，一律歸「待上線」────────────────────────────
+
+class TestAwaitingReleaseBody:
+    """本體 status 為 awaiting-release 的交接離開三分類，只進 awaiting_release。"""
+
+    FILE = "2026-07-01-test-handoff.md"
+    REPLY = "2026-07-01-test-handoff-reply-2026-07-06.md"
+
+    def _status(self, kunsu: Path) -> SubrepoStatusResult:
+        return get_subrepo_status(
+            subrepo_path="/unused",
+            our_roles={"my-role"},
+            all_known_roles={"my-role"},
+            kunsu_path=str(kunsu),
+        )
+
+    @staticmethod
+    def _names(items: list[HandoffInfo]) -> list[str]:
+        return [h.filename for h in items]
+
+    def test_partial_reply_goes_to_awaiting_release(self, tmp_path):
+        kunsu, handoffs, replies = setup_kunsu(tmp_path)
+        make_handoff(handoffs, self.FILE, status="awaiting-release")
+        make_reply(replies, self.REPLY, in_reply_to=self.FILE, status="partial")
+
+        result = self._status(kunsu)
+
+        assert self._names(result.awaiting_release) == [self.FILE]
+        assert result.partial_done == []
+
+    def test_submitted_reply_goes_to_awaiting_release(self, tmp_path):
+        kunsu, handoffs, replies = setup_kunsu(tmp_path)
+        make_handoff(handoffs, self.FILE, status="awaiting-release")
+        make_reply(replies, self.REPLY, in_reply_to=self.FILE, status="submitted")
+
+        result = self._status(kunsu)
+
+        assert self._names(result.awaiting_release) == [self.FILE]
+        assert result.awaiting_confirm == []
+        assert result.awaiting_release[0].latest_reply_status == "submitted"
+
+    def test_no_reply_goes_to_awaiting_release(self, tmp_path):
+        kunsu, handoffs, _ = setup_kunsu(tmp_path)
+        make_handoff(handoffs, self.FILE, status="awaiting-release")
+
+        result = self._status(kunsu)
+
+        assert self._names(result.awaiting_release) == [self.FILE]
+        assert result.not_picked_up == []
+
+    def test_new_reply_keeps_awaiting_release(self, tmp_path):
+        """停放後接手方再補一份回覆，分類仍停在待上線。"""
+        kunsu, handoffs, replies = setup_kunsu(tmp_path)
+        make_handoff(handoffs, self.FILE, status="awaiting-release")
+        make_reply(replies, self.REPLY, in_reply_to=self.FILE, status="submitted")
+        make_reply(
+            replies,
+            "2026-07-01-test-handoff-reply-2026-07-08.md",
+            in_reply_to=self.FILE,
+            status="partial",
+        )
+
+        result = self._status(kunsu)
+
+        assert self._names(result.awaiting_release) == [self.FILE]
+        assert result.partial_done == []
+        assert result.awaiting_confirm == []
+        assert result.not_picked_up == []
+
+    def test_status_is_case_and_space_insensitive(self, tmp_path):
+        kunsu, handoffs, _ = setup_kunsu(tmp_path)
+        make_handoff(handoffs, self.FILE, status="Awaiting-Release ")
+
+        result = self._status(kunsu)
+
+        assert self._names(result.awaiting_release) == [self.FILE]
+        assert result.not_picked_up == []
+
+    def test_other_handoffs_unaffected(self, tmp_path):
+        kunsu, handoffs, _ = setup_kunsu(tmp_path)
+        make_handoff(handoffs, self.FILE, status="awaiting-release")
+        make_handoff(handoffs, "2026-07-02-open.md", status="open")
+
+        result = self._status(kunsu)
+
+        assert self._names(result.awaiting_release) == [self.FILE]
+        assert self._names(result.not_picked_up) == ["2026-07-02-open.md"]
+
+    def test_default_result_has_empty_awaiting_release(self):
+        assert SubrepoStatusResult().awaiting_release == []

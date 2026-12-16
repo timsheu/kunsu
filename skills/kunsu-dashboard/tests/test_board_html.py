@@ -541,3 +541,45 @@ def test_columns_carry_state_attribute_for_theme_colors(client, monkeypatch, ebo
     for col in ("waiting", "todo", "doing", "review"):
         assert f'class="kb-colhead" data-col="{col}"' in html
     assert 'data-col="todo" data-cell="android|todo"' in html
+
+
+# ── 待上線欄 ────────────────────────────────────────────────────────────────────
+
+def test_awaiting_release_shows_in_kunsu_release_column(client, monkeypatch, ebook):
+    _handoff(ebook, "2026-09-01-a.md", "等上線的交接", status="awaiting-release")
+    _reply(ebook, "2026-09-01-a-reply-2026-09-05.md", "2026-09-01-a.md", "submitted")
+    _install(monkeypatch, {str(ebook): ["android"]})
+    html = client.get("/?k=ebook").text
+    assert '<div class="kb-colhead" data-col="release">待上線<b>1</b></div>' in html
+    release = html.split('data-cell="@kunsu|release"')[1].split("</div><!--cell-->")[0]
+    assert "等上線的交接" in release
+    review = html.split('data-cell="@kunsu|review"')[1].split("</div><!--cell-->")[0]
+    assert "等上線的交接" not in review
+
+
+@pytest.mark.parametrize("selector", [
+    ":root{",
+    "html[data-kb-theme=a]{",
+    "html[data-kb-theme=b]{",
+    "html[data-kb-theme=c]{",
+])
+def test_every_theme_defines_release_column_colors(client, monkeypatch, ebook, selector):
+    _handoff(ebook, "2026-09-01-a.md", "待辦交接")
+    _install(monkeypatch, {str(ebook): ["android"]})
+    html = client.get("/?k=ebook").text
+    block = html.split(selector, 1)[1].split("}", 1)[0]
+    for var in ("--kb-col-release:", "--kb-col-release-ink:", "--kb-cell-release:"):
+        assert var in block
+    assert ".kb-colhead[data-col=release]{background:var(--kb-col-release)" in html
+    assert ".kb-cell[data-col=release]{background:var(--kb-cell-release)}" in html
+    assert "repeat(5,minmax(13em,1fr))" in html
+
+
+def test_handoff_page_dependency_on_awaiting_release_shows_label(client, monkeypatch, ebook):
+    _handoff(ebook, "2026-09-02-next.md", "後續交接",
+             extra="depends_on:\n  - 2026-09-01-base.md\n")
+    _handoff(ebook, "2026-09-01-base.md", "前置交接", status="awaiting-release")
+    _install(monkeypatch, {str(ebook): ["android"]})
+    html = _detail(client, "docs/handoffs/2026-09-02-next.md").text
+    assert "前置交接（待上線）" in html
+    assert "前置交接（未完成）" not in html

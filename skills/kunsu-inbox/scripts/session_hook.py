@@ -12,7 +12,8 @@ clear／compact／fork 等 session 啟動事件觸發時，依當前 repo 在全
 （ADR 002 Decision 5），事件驅動非輪詢，全程唯讀、不呼叫 LLM。
 
 分類邏輯零重寫：子專案模式複用軍師沙盤 app/subrepo_status.py（= kunsu-inbox
-SKILL.md 步驟 4a），軍師模式複用 app/kunsu_scan.py（= 三支 scan-*.sh 包裝）。
+SKILL.md 步驟 4a；本體待上線者不在三段內），軍師模式複用 app/kunsu_scan.py
+（= 三支 scan-*.sh 包裝），待上線份數取自 app/handoff_graph.py 的頂層節點。
 
 掛載與解除（機器層級設定，見 SKILL.md「SessionStart hook」節）：
   Claude Code ~/.claude/settings.json → hooks.SessionStart；Codex ~/.codex/hooks.json → hooks.SessionStart
@@ -235,6 +236,20 @@ def _dep_issue_line(graph) -> str | None:
     return "⚠ 依賴圖異常：" + "／".join(parts) + "（詳軍師沙盤或 handoff-graph.py）"
 
 
+def _awaiting_release_line(graph) -> str | None:
+    """頂層待上線本體份數一行（取自依賴圖節點，不自行掃檔）；零份或建圖失敗回傳 None。"""
+    if graph is None:
+        return None
+    from app.handoff_graph import LOCATION_TOP
+
+    n = sum(
+        1
+        for node in graph.nodes.values()
+        if node.location == LOCATION_TOP and node.is_awaiting_release
+    )
+    return f"待上線 {n} 份（詳軍師沙盤看板）" if n else None
+
+
 def _sub_mode_lines(root: str, raw: dict) -> list[str]:
     # 延遲匯入：未登記 repo 的快退路徑不付沙盤模組（含 PyYAML）的匯入成本
     from app.subrepo_status import get_subrepo_status
@@ -303,6 +318,9 @@ def _kunsu_mode_lines(root: str) -> list[str]:
         body.append(issue)
     elif graph_err:
         body.append(f"⚠ 依賴圖不可用（{graph_err}）")
+    parked = _awaiting_release_line(graph)
+    if parked:
+        body.append(parked)
     for label, items in (
         ("新回覆", result.new_replies),
         ("新申請", result.new_applications),

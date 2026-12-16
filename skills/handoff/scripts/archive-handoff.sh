@@ -7,6 +7,19 @@
 #   archive-handoff.sh --precheck "<交接檔名…>" [更多交接…]
 #     → done 步驟 3 的來源 todo 查核：對每份交接印雙向檔名比對候選
 #       （todo 內文含交接檔名／交接本體含 todo 檔名），零搬移零暫存後結束
+#   archive-handoff.sh [--park "<交接>"]… [--unpark "<交接>"]… ["<歸檔交接>"…]
+#     → 停放、退回與歸檔可在同一次呼叫並列，兩旗標皆可重複：
+#       --park   本體 status 改 awaiting-release（待上線），git add 本體與該交接
+#                在 replies/ 頂層尚未 commit 的回覆，不搬移任何檔案；
+#                status 已是 awaiting-release 或 done 即報錯、不修改任何檔案
+#       --unpark 本體 status 須為 awaiting-release，改回 open，只 git add 本體；
+#                status 不符即報錯、不修改任何檔案
+#       同一份交接出現在停放、退回、歸檔中的兩種以上即報錯、不修改任何檔案
+#     → stdout 仍只印一行：每種去向一個 git commit，以 && 串接，順序固定為
+#       停放、退回、歸檔（訊息分別為 docs: 停放待上線／docs: 退回待確認／
+#       docs: 歸檔交接）。不合成單一 commit：停放帶入的未 commit 回覆若進
+#       「docs: 歸檔」開頭的 commit 會被歷史偵測視為夾帶回覆，改用其他開頭
+#       又會因含 archive/ 新增被視為訊息宣告不符。todo 聚合只跟著歸檔 commit
 #
 # 行為：
 #   1. 逐一解析參數為 docs/handoffs/ 頂層交接檔——支援完整檔名、絕對／相對路徑、
@@ -55,6 +68,27 @@ if [[ $# -lt 1 ]]; then
   echo "用法：archive-handoff.sh [--precheck] \"<交接檔名、slug 片段或路徑>\" [更多交接…]" >&2
   exit 1
 fi
+
+# 旗標與位置參數分流：--park／--unpark 各帶一個交接參數、可重複；其餘為歸檔對象
+ARCHIVE_ARGS=()
+PARK_ARGS=()
+UNPARK_ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --park|--unpark)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        echo "錯誤：$1 缺少交接檔參數" >&2
+        exit 1
+      fi
+      if [[ "$1" == "--park" ]]; then PARK_ARGS+=("$2"); else UNPARK_ARGS+=("$2"); fi
+      shift 2
+      ;;
+    *)
+      ARCHIVE_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
 
 if [[ "$PRECHECK" -eq 0 ]]; then
   command -v python3 >/dev/null 2>&1 || {
@@ -149,22 +183,54 @@ resolve_arg() {
 
 ARCHIVED_FILES=()   # 已在 archive/ 的絕對路徑——precheck 仍需掃描（失敗重跑場景：
                     # 本體已歸檔、todo 收尾失敗筆待重列候選，SKILL done 步驟 4 承諾）
-for arg in "$@"; do
-  resolve_arg "$arg"
-  if [[ -n "$resolved_archived" ]]; then
-    SKIPPED+=("$(basename "$resolved_archived")")
-    ARCHIVED_FILES+=("$resolved_archived")
-    continue
-  fi
-  fdir="$(dirname "$resolved")"
+check_hdir() {
+  local fdir
+  fdir="$(dirname "$1")"
   if [[ -z "$H_DIR" ]]; then
     H_DIR="$fdir"
   elif [[ "$H_DIR" != "$fdir" ]]; then
     echo "錯誤：交接檔分屬不同 docs/handoffs/（${H_DIR} 與 ${fdir}），請分批執行" >&2
     exit 1
   fi
-  FILES+=("$resolved")
-done
+}
+
+if [[ ${#ARCHIVE_ARGS[@]} -gt 0 ]]; then
+  for arg in "${ARCHIVE_ARGS[@]}"; do
+    resolve_arg "$arg"
+    if [[ -n "$resolved_archived" ]]; then
+      SKIPPED+=("$(basename "$resolved_archived")")
+      ARCHIVED_FILES+=("$resolved_archived")
+      continue
+    fi
+    check_hdir "$resolved"
+    FILES+=("$resolved")
+  done
+fi
+
+# 停放／退回對象只能是頂層交接（已在 archive/ 者無可停放或退回）
+PARK_FILES=()
+UNPARK_FILES=()
+resolve_top_level() {
+  local label="$1" arg="$2"
+  resolve_arg "$arg"
+  if [[ -n "$resolved_archived" ]]; then
+    echo "錯誤：${label}對象「${arg}」已在 archive/，只能${label} docs/handoffs/ 頂層交接" >&2
+    exit 1
+  fi
+  check_hdir "$resolved"
+}
+if [[ ${#PARK_ARGS[@]} -gt 0 ]]; then
+  for arg in "${PARK_ARGS[@]}"; do
+    resolve_top_level "停放" "$arg"
+    PARK_FILES+=("$resolved")
+  done
+fi
+if [[ ${#UNPARK_ARGS[@]} -gt 0 ]]; then
+  for arg in "${UNPARK_ARGS[@]}"; do
+    resolve_top_level "退回" "$arg"
+    UNPARK_FILES+=("$resolved")
+  done
+fi
 
 if [[ ${#SKIPPED[@]} -gt 0 ]]; then
   for name in "${SKIPPED[@]}"; do
@@ -238,9 +304,61 @@ if [[ "$PRECHECK" -eq 1 ]]; then
   exit 0
 fi
 
-if [[ ${#FILES[@]} -eq 0 ]]; then
+if [[ ${#FILES[@]} -eq 0 && ${#PARK_FILES[@]} -eq 0 && ${#UNPARK_FILES[@]} -eq 0 ]]; then
   echo "ℹ 無待歸檔項（傳入項均已在 archive/），未執行任何操作" >&2
   exit 0
+fi
+
+# ── 寫入前檢查：任一不過即中止，不修改任何檔案 ──────────────────────────
+# 同一份交接只能有一種去向：停放＋歸檔會在同一行指令裡先改 status 再搬走，
+# 停放＋退回互相抵銷，皆非使用者可確認的單一意圖
+ALL_TARGETS=()
+if [[ ${#PARK_FILES[@]} -gt 0 ]]; then ALL_TARGETS+=("$(printf '%s\n' "${PARK_FILES[@]}" | LC_ALL=C sort -u)"); fi
+if [[ ${#UNPARK_FILES[@]} -gt 0 ]]; then ALL_TARGETS+=("$(printf '%s\n' "${UNPARK_FILES[@]}" | LC_ALL=C sort -u)"); fi
+if [[ ${#FILES[@]} -gt 0 ]]; then ALL_TARGETS+=("$(printf '%s\n' "${FILES[@]}" | LC_ALL=C sort -u)"); fi
+# 各去向先各自去重（同一去向內重複列名維持既有行為），再找跨去向重複
+# LC_ALL=C：UTF-8 語系下 sort／uniq 可能把不同中文字視為等價，誤判重複
+dup=""
+if [[ ${#ALL_TARGETS[@]} -gt 0 ]]; then
+  dup="$(printf '%s\n' "${ALL_TARGETS[@]}" | LC_ALL=C sort | LC_ALL=C uniq -d | sed -n 1p)"
+fi
+if [[ -n "$dup" ]]; then
+  echo "錯誤：「$(basename "$dup")」同時出現在停放、退回、歸檔中的兩種以上，每份交接只能有一種去向" >&2
+  exit 1
+fi
+
+# 讀取 frontmatter status（去空白、轉小寫）；無 frontmatter 或無 status 時印空字串
+read_status() {
+  python3 - "$1" <<'PYEOF'
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fh:
+    text = fh.read()
+m = re.match(r"^---\n(.*?\n)---\n", text, re.S)
+s = re.search(r"(?m)^status:(.*)$", m.group(1)) if m else None
+print(s.group(1).strip().lower() if s else "")
+PYEOF
+}
+# 停放對象不得已是待上線或 done：重複停放不產生任何變更，印出的 commit 指令
+# 必定失敗；對 done 停放會把已收尾的交接靜默改回待上線
+if [[ ${#PARK_FILES[@]} -gt 0 ]]; then
+  for f in "${PARK_FILES[@]}"; do
+    cur="$(read_status "$f")"
+    if [[ "$cur" == "awaiting-release" || "$cur" == "done" ]]; then
+      echo "錯誤：停放對象「$(basename "$f")」的 status 已是「${cur}」，只有尚未停放、尚未收尾的交接可以停放" >&2
+      exit 1
+    fi
+  done
+fi
+if [[ ${#UNPARK_FILES[@]} -gt 0 ]]; then
+  for f in "${UNPARK_FILES[@]}"; do
+    cur="$(read_status "$f")"
+    if [[ "$cur" != "awaiting-release" ]]; then
+      echo "錯誤：退回對象「$(basename "$f")」的 status 為「${cur}」，只有 awaiting-release（待上線）的交接可以退回" >&2
+      exit 1
+    fi
+  done
 fi
 
 GITROOT="$(git -C "$H_DIR" rev-parse --show-toplevel 2>/dev/null)" || {
@@ -249,21 +367,17 @@ GITROOT="$(git -C "$H_DIR" rev-parse --show-toplevel 2>/dev/null)" || {
 }
 
 ARCHIVE_DIR="$H_DIR/archive"
-mkdir -p "$ARCHIVE_DIR/replies"
+if [[ ${#FILES[@]} -gt 0 ]]; then
+  mkdir -p "$ARCHIVE_DIR/replies"
+fi
 
-names=()
-PATHSPECS=()
-MUTATION_STARTED=1
-for f in "${FILES[@]}"; do
-  base="$(basename "$f")"
-  stem="$(basename "$f" .md)"
-
-  # frontmatter status → done（只動 frontmatter 區塊，內文一字不碰——Invariant #5）
-  python3 - "$f" <<'PYEOF'
+# frontmatter status 改寫為指定值（只動 frontmatter 區塊，內文一字不碰——Invariant #5）
+write_status() {
+  python3 - "$1" "$2" <<'PYEOF'
 import re
 import sys
 
-path = sys.argv[1]
+path, value = sys.argv[1], sys.argv[2]
 with open(path, encoding="utf-8") as fh:
     text = fh.read()
 m = re.match(r"^---\n(.*?\n)---\n", text, re.S)
@@ -272,10 +386,61 @@ if not m:
 fm = m.group(1)
 if re.search(r"(?m)^status:", fm) is None:
     sys.exit(f"frontmatter 無 status 欄位：{path}")
-fm2 = re.sub(r"(?m)^status:.*$", "status: done", fm, count=1)
+fm2 = re.sub(r"(?m)^status:.*$", lambda _: f"status: {value}", fm, count=1)
 with open(path, "w", encoding="utf-8") as fh:
     fh.write(text[: m.start(1)] + fm2 + text[m.end(1) :])
 PYEOF
+}
+
+MUTATION_STARTED=1
+
+# ── 停放：status → awaiting-release，暫存本體與未 commit 的頂層回覆，不搬移 ──
+park_names=()
+PARK_SPECS=()
+if [[ ${#PARK_FILES[@]} -gt 0 ]]; then
+  for f in "${PARK_FILES[@]}"; do
+    base="$(basename "$f")"
+    stem="$(basename "$f" .md)"
+    write_status "$f" "awaiting-release"
+    git -C "$GITROOT" add -- "$f"
+    # 原地修改形：本體不論 tracked 與否都只列一次
+    PARK_SPECS+=("$f")
+    rcount=0
+    for r in "$H_DIR/replies/$stem-reply-"*.md; do
+      # 尚未進 HEAD 或有未 commit 修改的回覆才帶入；已 commit 且無變更者不列
+      rst="$(git -c core.quotepath=false -C "$GITROOT" status --porcelain -- "$r" | head -1)"
+      if [[ -n "$rst" ]]; then
+        git -C "$GITROOT" add -- "$r"
+        PARK_SPECS+=("$r")
+        rcount=$((rcount + 1))
+      fi
+    done
+    echo "✓ 停放 ${base}（暫存未 commit 回覆 ${rcount} 份）" >&2
+    park_names+=("$base")
+  done
+fi
+
+# ── 退回：status → open，只暫存本體 ───────────────────────────────────
+unpark_names=()
+UNPARK_SPECS=()
+if [[ ${#UNPARK_FILES[@]} -gt 0 ]]; then
+  for f in "${UNPARK_FILES[@]}"; do
+    write_status "$f" "open"
+    git -C "$GITROOT" add -- "$f"
+    UNPARK_SPECS+=("$f")
+    echo "✓ 退回 $(basename "$f")（status 改回 open）" >&2
+    unpark_names+=("$(basename "$f")")
+  done
+fi
+
+names=()
+PATHSPECS=()
+if [[ ${#FILES[@]} -gt 0 ]]; then
+for f in "${FILES[@]}"; do
+  base="$(basename "$f")"
+  stem="$(basename "$f" .md)"
+
+  write_status "$f" "done"
 
   # untracked 前置：?? 狀態直接 git mv 會以 not under version control 失敗
   st="$(git -C "$GITROOT" status --porcelain -- "$f" | head -1)"
@@ -323,6 +488,7 @@ PYEOF
   echo "✓ 歸檔 ${base}（回覆 ${rcount} 份）" >&2
   names+=("$base")
 done
+fi
 
 # ── todo 聚合：掃 index 中 docs/todos/ 三形，併入 pathspec 與訊息 ─────────
 # 步驟 4 的 archive-todo.sh --from-handoff 僅暫存不印指令，commit 宣告收斂於
@@ -346,6 +512,9 @@ UNMARKED_SKIP=()  # index 有收尾形狀但不在握手 marker 內——前流�
 # 由確認 commit 人工把關）
 MARKER="$GITROOT/.git/kunsu-todo-aggregate"
 MARKED=()
+# todo 聚合只跟著歸檔 commit：本次無歸檔對象時不讀 index 的 todo 形狀、
+# 不動握手 marker（留給之後的歸檔呼叫），停放與退回的 commit 不帶 todo
+if [[ ${#FILES[@]} -gt 0 ]]; then
 if [[ -f "$MARKER" ]]; then
   while IFS= read -r mline; do
     [[ -n "$mline" ]] && MARKED+=("$mline")
@@ -434,6 +603,7 @@ if [[ ${#UNMARKED_SKIP[@]} -gt 0 ]]; then
   for p in "${UNMARKED_SKIP[@]}"; do echo "  - $p" >&2; done
 fi
 rm -f "$MARKER"
+fi
 
 # 暫存區範圍核對：pathspec commit 只收斂宣告範圍，範圍外暫存不會被帶入——
 # 仍列出供人工裁決是否另行處理，不擅自 unstage（前綴以 H_DIR 相對 GITROOT 計算，
@@ -444,19 +614,49 @@ if [[ -n "$outside" ]]; then
   while IFS= read -r p; do echo "  - $p" >&2; done <<< "$outside"
 fi
 
-msg="docs: 歸檔交接 $(IFS=、; echo "${names[*]}")"
-if [[ ${#TODO_CLOSED[@]} -gt 0 ]]; then
-  msg="${msg}；一併收尾 todo $(IFS=、; echo "${TODO_CLOSED[*]}")"
+# 單段 commit 指令：-m 在 -- 之前，pathspec 逐一加引號
+commit_cmd() {
+  local msg="$1" q="" p
+  shift
+  for p in "$@"; do q+=" \"$p\""; done
+  printf '%s' "git commit -m \"$msg\" --$q"
+}
+
+# 依固定順序（停放、退回、歸檔）組出各段，以 && 串接成一行
+CMDS=()
+if [[ ${#park_names[@]} -gt 0 ]]; then
+  CMDS+=("$(commit_cmd "docs: 停放待上線 $(IFS=、; echo "${park_names[*]}")" "${PARK_SPECS[@]}")")
 fi
-if [[ ${#TODO_SPUN[@]} -gt 0 ]]; then
-  msg="${msg}；轉出殘項 todo $(IFS=、; echo "${TODO_SPUN[*]}")"
+if [[ ${#unpark_names[@]} -gt 0 ]]; then
+  CMDS+=("$(commit_cmd "docs: 退回待確認 $(IFS=、; echo "${unpark_names[*]}")" "${UNPARK_SPECS[@]}")")
 fi
-quoted=""
-for p in "${PATHSPECS[@]}"; do quoted+=" \"$p\""; done
-echo "git commit -m \"$msg\" --$quoted"
+if [[ ${#names[@]} -gt 0 ]]; then
+  msg="docs: 歸檔交接 $(IFS=、; echo "${names[*]}")"
+  if [[ ${#TODO_CLOSED[@]} -gt 0 ]]; then
+    msg="${msg}；一併收尾 todo $(IFS=、; echo "${TODO_CLOSED[*]}")"
+  fi
+  if [[ ${#TODO_SPUN[@]} -gt 0 ]]; then
+    msg="${msg}；轉出殘項 todo $(IFS=、; echo "${TODO_SPUN[*]}")"
+  fi
+  CMDS+=("$(commit_cmd "$msg" "${PATHSPECS[@]}")")
+fi
+line=""
+for c in "${CMDS[@]}"; do
+  if [[ -z "$line" ]]; then line="$c"; else line="${line} && ${c}"; fi
+done
+echo "$line"
 staged_count="$(git -C "$GITROOT" diff --cached --name-only | wc -l | tr -d ' ')"
-echo "ℹ index 現含 ${staged_count} 筆暫存路徑；上列指令僅收斂 pathspec 宣告範圍（兩形：tracked rename 成對、untracked 僅目的地，ADR 018），範圍外暫存不受影響" >&2
-echo "ℹ 已暫存本流程全部路徑（僅具體路徑，未用 -A）；尚未 commit——請經使用者確認後執行上列指令（ADR 009）。todo 一併收尾／轉出已由本腳本掃 index 聚合進訊息與 pathspec（步驟 4 先以 archive-todo.sh --from-handoff 暫存）" >&2
+if [[ ${#names[@]} -gt 0 ]]; then
+  echo "ℹ index 現含 ${staged_count} 筆暫存路徑；上列指令僅收斂 pathspec 宣告範圍（兩形：tracked rename 成對、untracked 僅目的地，ADR 018），範圍外暫存不受影響" >&2
+  echo "ℹ 已暫存本流程全部路徑（僅具體路徑，未用 -A）；尚未 commit——請經使用者確認後執行上列指令（ADR 009）。todo 一併收尾／轉出已由本腳本掃 index 聚合進訊息與 pathspec（步驟 4 先以 archive-todo.sh --from-handoff 暫存）" >&2
+else
+  echo "ℹ index 現含 ${staged_count} 筆暫存路徑；上列指令僅收斂 pathspec 宣告範圍（停放與退回為原地修改，本體與帶入的回覆各列一次），範圍外暫存不受影響" >&2
+  echo "ℹ 已暫存本流程全部路徑（僅具體路徑，未用 -A）；尚未 commit——請經使用者確認後執行上列指令（ADR 009）。頂層本體的修改在 commit 前會觸發 tripwire，修改到 commit 之間勿執行 kunsu-inbox" >&2
+fi
+
+if [[ ${#names[@]} -eq 0 ]]; then
+  exit 0
+fi
 
 # ── 引用連結偵測（done 步驟 8 候選）：grep 舊路徑形，僅列出——修不修、
 # 白名單（todo／plan 可修、交接本體含 archive 內僅回報不修）判斷留模型層

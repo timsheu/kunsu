@@ -9,21 +9,24 @@
 #
 # 檢查項目：
 #   A. 版號鏈——skill frontmatter version 與依賴聲明、CLAUDE.md 專案結構行一致
-#   B. 回覆檔 status 值域副本——三檔各含四值值域行與「勿自標」限制語
+#   B. 回覆檔 status 值域副本——四檔各含四值值域行與「勿自標」限制語
 #   C. 定型文字實跑比對——mktemp 假 repo 實跑 new-handoff.sh，產出檔的值域長句
 #      與暫離提示行須與 SKILL.md 範例段逐字一致（兩副本同步紀律）
 #   D. install.sh 覆蓋全部 skills/ 目錄
-#   E. 沙盤分類 = kunsu-inbox 4a 詞彙對映
+#   E. 沙盤分類 = kunsu-inbox 4a 詞彙對映（含待上線：awaiting_release 清單與 SKILL「待上線」）
 #   F. 範本 dataview 交接區塊使用 created 欄位（handoff frontmatter 無 date 欄）
 #   G. 已修正漂移的防回歸——kunsu-init 不得再現「六步驟」
 #   H. live 軍師同步抽查（WARN 級，經 ~/.claude/kunsu-registry.json 動態發現，
 #      registry 不存在時靜默略過）——各軍師 CLAUDE.md 含最近一波遷移標記
 #   I. 確認 commit 宣告範圍定型（ADR 018）——四載體（handoff SKILL、範本、兩支
-#      歸檔腳本 echo）的定型指令均為 -m 在 -- 之前的 pathspec 形，防回退錯序
+#      歸檔腳本 echo）的定型指令均為 -m 在 -- 之前的 pathspec 形，防回退錯序；
+#      兩個非歸檔訊息前綴（docs: 停放待上線／docs: 退回待確認，ADR 021）須同時存在於
+#      handoff SKILL 訊息表格與 archive-handoff.sh
 #   J. 產檔查重與 todo 歸檔腳本錨點——查重零命中定型行、archive-todo 旗標與範本指路句
 #   K. reply 腳本 stderr 條款行實跑比對——在 C 項 fixture 內實跑 new-handoff-reply.sh，
 #      stderr 須含產出檔的修改檔案清單定型行（實跑比對而非比原始碼字面：echo 雙引號
-#      會把反引號當指令替換、輸出已壞而字面 grep 仍命中）
+#      會把反引號當指令替換、輸出已壞而字面 grep 仍命中）；stderr 另須含上線指引行
+#      （「只等上線決定」與 needs-deploy，ADR 021）
 #   L. 字面中性化（ADR 019）——七份 SKILL.md 與範本兩檔，去 frontmatter、Agent 對應表區塊
 #      與 fenced code block 後，Claude Code 專屬字面（AskUserQuestion／ListAgents／SendMessage／
 #      $CLAUDE_SKILL_DIR／~/.claude/settings.json／~/.claude/skills／錨定樣式的斜線呼叫形）裸出現即 FAIL
@@ -47,6 +50,10 @@
 #   U. 環境版本正本錨句（2026-11-22）：範本規則 bullet 與交接撰寫指向句各恰一次且互不含對方字面、
 #      kunsu-init SKILL.md ②-c 與 sync-rules 存在並引用同一錨句、骨架檔四級來源與檢討上限條目、
 #      環境限制六處填寫指引皆含新措辭、範本與母體 CONCEPTS 詞條
+#   V. 交接本體 status 值域（ADR 021，2026-12-16）——handoff SKILL 恰一行四值值域
+#      （open／in-progress／awaiting-release／done）；歸檔腳本停放寫入與退回比對兩處引號字面、
+#      依賴圖常數定義行、範本兩檔含 awaiting-release 字面；分類三消費端（subrepo_status／board_model／session_hook）不得
+#      以引號字串常值寫死該值（須匯入 STATUS_AWAITING_RELEASE，註解與 docstring 不計）
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -189,6 +196,12 @@ if (cd "${tmp}" && git init -q . \
   else
     ng "K  reply 腳本 stderr 條款行缺失或與定型行不一致（須以單引號 printf 輸出；雙引號 echo 會吞反引號，靜態字面比對看不見）"
   fi
+  # 上線指引行：沿用上方實跑產生的 stderr（reply.err），比實跑輸出不比原始碼字面
+  if [[ -s "${tmp}/reply.err" ]] && grep -F '只等上線決定' "${tmp}/reply.err" | grep -qF 'needs-deploy'; then
+    ok "K  reply 腳本 stderr 含上線指引行（只等上線決定時回 submitted 並標 needs-deploy）"
+  else
+    ng "K  reply 腳本 stderr 缺上線指引行（同一行須含「只等上線決定」與 needs-deploy；缺失時接手方會把只等上線的工作回成 partial）"
+  fi
 else
   ng "C  new-handoff.sh 實跑產檔失敗，無法比對定型文字"
 fi
@@ -211,10 +224,12 @@ fi
 # --- E. 沙盤分類 = kunsu-inbox 4a ---
 e1="$(grep -c 'not_picked_up\|partial_done' skills/kunsu-dashboard/app/subrepo_status.py || true)"
 e2="$(grep -c '未接手\|部分完成' skills/kunsu-inbox/SKILL.md || true)"
-if [[ "${e1}" -ge 2 && "${e2}" -ge 1 ]]; then
-  ok "E  沙盤分類與 kunsu-inbox 4a 詞彙對映存在（py ${e1}、SKILL ${e2}）"
+e3="$(grep -c 'awaiting_release' skills/kunsu-dashboard/app/subrepo_status.py || true)"
+e4="$(grep -c '待上線' skills/kunsu-inbox/SKILL.md || true)"
+if [[ "${e1}" -ge 2 && "${e2}" -ge 1 && "${e3}" -ge 1 && "${e4}" -ge 1 ]]; then
+  ok "E  沙盤分類與 kunsu-inbox 4a 詞彙對映存在（py ${e1}、SKILL ${e2}；待上線 py ${e3}、SKILL ${e4}）"
 else
-  ng "E  沙盤分類與 kunsu-inbox 4a 詞彙對映缺失（py ${e1}、SKILL ${e2}）"
+  ng "E  沙盤分類與 kunsu-inbox 4a 詞彙對映缺失（py ${e1}、SKILL ${e2}；待上線 awaiting_release=${e3}、SKILL 待上線=${e4}）"
 fi
 
 # --- F. 範本 dataview 欄位 ---
@@ -242,6 +257,16 @@ if [[ "${i1}" -ge 1 && "${i2}" -ge 1 && "${i3}" -ge 1 && "${i4}" -ge 1 ]]; then
   ok "I  確認 commit 定型四載體均為 pathspec 形（-m 在 -- 之前）"
 else
   ng "I  確認 commit 定型載體缺 pathspec 形（SKILL=${i1} 範本=${i2} archive-handoff=${i3} archive-report=${i4}；-- 之後一切都被解析為 pathspec，-m 誤置其後必以 pathspec 錯誤失敗）"
+fi
+i_fail=""
+for prefix in 'docs: 停放待上線' 'docs: 退回待確認'; do
+  grep -qF "| \`${prefix} " skills/handoff/SKILL.md || i_fail+="SKILL 訊息表格缺「${prefix}」 "
+  grep -qF "${prefix} " skills/handoff/scripts/archive-handoff.sh || i_fail+="archive-handoff.sh 缺「${prefix}」 "
+done
+if [[ -z "${i_fail}" ]]; then
+  ok "I  兩個非歸檔訊息前綴（docs: 停放待上線／docs: 退回待確認）於 SKILL 訊息表格與歸檔腳本兩側皆存在"
+else
+  ng "I  非歸檔訊息前綴單側缺失：${i_fail}（歷史夾帶偵測以訊息前綴區分歸檔與非歸檔，文件教的與腳本印的分岔會誤報或漏報）"
 fi
 
 # --- J. 產檔查重與 todo 歸檔腳本錨點（2026-09-01）---
@@ -449,6 +474,10 @@ if [[ -f "${REG}" ]] && command -v python3 >/dev/null; then
     if ! grep -qF '**環境版本以正本為起點**' "${kroot}/CLAUDE.md"; then
       wn "H  live 軍師尚未補上環境版本規則（缺「環境版本以正本為起點」；於該軍師 session 執行 kunsu-init 的 sync-rules 子指令補上）：${kroot}"
     fi
+    # 待上線規則獨立一行（ADR 021）：既有軍師由使用者依 playbook 對照文字親手套用，理由同上一行，不併入 AND 鏈
+    if ! grep -qF '停放待上線、退回待確認時更新' "${kroot}/CLAUDE.md"; then
+      wn "H  live 軍師尚未套用待上線規則（缺「停放待上線、退回待確認時更新」；依 playbook 的對照文字套用，見 docs/playbooks/end-to-end-workflow.md「既有軍師套用待上線規則」）：${kroot}"
+    fi
   done < <(python3 -c "
 import json
 try:
@@ -581,6 +610,33 @@ if grep -q '^### 環境版本正本' skills/kunsu-init/assets/templates/kunsu-co
   ok "U  範本與母體 CONCEPTS 皆有「環境版本正本」詞條"
 else
   ng "U  範本 kunsu-concepts 或母體 CONCEPTS 缺「環境版本正本」詞條"
+fi
+
+# --- V. 交接本體 status 值域（ADR 021，2026-12-16）---
+# 值域唯一明文在 handoff SKILL「注意」段；其餘載體只核對新值字面存在（舊三值早於本項，無漂移史）。
+v_fail=""
+v_line="$(grep -cE 'open.*in-progress.*awaiting-release.*done' skills/handoff/SKILL.md || true)"
+[[ "${v_line}" -eq 1 ]] || v_fail+="handoff SKILL 四值值域行=${v_line}(須恰 1) "
+# 歸檔腳本與依賴圖以程式碼位置核對（只比字面存在的話，註解裡的說明文字會掩蓋程式碼的拼錯）：
+# 歸檔腳本的停放寫入與退回比對兩處引號字面、依賴圖的常數定義行；範本兩檔為文件，核對字面存在即可
+v_ah="$(grep -cE "[\"']awaiting-release[\"']" skills/handoff/scripts/archive-handoff.sh || true)"
+[[ "${v_ah}" -ge 2 ]] || v_fail+="archive-handoff.sh 引號字面=${v_ah}(須 ≥2：停放寫入與退回比對) "
+grep -qF 'STATUS_AWAITING_RELEASE = "awaiting-release"' skills/kunsu-dashboard/app/handoff_graph.py \
+  || v_fail+="handoff_graph.py 缺常數定義 STATUS_AWAITING_RELEASE = \"awaiting-release\" "
+for vf in skills/kunsu-init/assets/templates/kunsu-claude.md \
+          skills/kunsu-init/assets/templates/kunsu-concepts.md; do
+  grep -qF 'awaiting-release' "${vf}" || v_fail+="${vf} 缺 awaiting-release "
+done
+# 反向：分類三消費端只比對引號包住的字串常值，註解與 docstring 裡的說明文字不會帶引號
+for vf in skills/kunsu-dashboard/app/subrepo_status.py \
+          skills/kunsu-dashboard/app/board_model.py \
+          skills/kunsu-inbox/scripts/session_hook.py; do
+  if grep -qE "[\"']awaiting-release[\"']" "${vf}"; then v_fail+="${vf} 寫死字串常值 "; fi
+done
+if [[ -z "${v_fail}" ]]; then
+  ok "V  交接本體 status 值域：SKILL 恰一行四值、四載體含 awaiting-release、分類三消費端無寫死字串常值"
+else
+  ng "V  交接本體 status 值域漂移：${v_fail}（本體 status 是五個消費端的比對鍵，單側改字會讓待上線的交接被誤分類或依賴誤判）"
 fi
 
 echo "---"

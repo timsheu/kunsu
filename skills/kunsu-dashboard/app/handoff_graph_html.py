@@ -105,10 +105,10 @@ def dependency_labels(graph: HandoffGraphResult | None, filename: str) -> str:
 # ── 排版 ────────────────────────────────────────────────────────────────────────
 
 def _drawn_nodes(graph: HandoffGraphResult) -> list[str]:
-    """活節點 ∪ 其直接 done 上游（灰色），排序穩定。"""
+    """活節點 ∪ 其直接 done／待上線上游，排序穩定。"""
     drawn = set(graph.active_nodes)
     for src, dst in graph.edges:
-        if src in graph.active_nodes and graph.nodes[dst].is_done:
+        if src in graph.active_nodes and graph.nodes[dst].satisfies_dependency:
             drawn.add(dst)
     return sorted(drawn)
 
@@ -161,6 +161,8 @@ def _node_style(graph: HandoffGraphResult, name: str, in_cycle: set[str]) -> tup
     node = graph.nodes[name]
     if node.is_done:
         return "#eeeeee", "#9e9e9e", "done"
+    if node.is_awaiting_release:
+        return "#e1f5fe", "#0277bd", "待上線"
     if name in in_cycle:
         return "#ffebee", "#c62828", "⟳ 循環"
     derived = graph.derived.get(name)
@@ -172,7 +174,7 @@ def _node_style(graph: HandoffGraphResult, name: str, in_cycle: set[str]) -> tup
 
 
 def render_svg(graph: HandoffGraphResult, kunsu_path: str) -> str:
-    """畫活節點與其直接 done 上游；無法解析目標畫成虛線幽靈節點。"""
+    """畫活節點與其直接 done／待上線上游；無法解析目標畫成虛線幽靈節點。"""
     drawn = _drawn_nodes(graph)
     if not drawn:
         return ""

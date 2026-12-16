@@ -551,3 +551,88 @@ def test_subrepo_capped_unchanged_with_excerpts(sub_topology, monkeypatch, capsy
     assert "已回覆待確認 7：" in out
     assert "…另有 2 筆" in out
     assert out.count("｜摘錄「第 ") == 5
+
+
+# ── 待上線：子專案端不列出、軍師端一行份數 ─────────────────────────────────────
+
+def test_subrepo_awaiting_release_not_listed(sub_topology, monkeypatch, capsys):
+    kunsu_dir, sub_root = sub_topology
+    _write_handoff(kunsu_dir, "2026-08-01-parked.md", "backend", status="awaiting-release")
+    _write_reply(kunsu_dir, "2026-08-01-parked.md", "2026-08-02", "submitted")
+    _write_handoff(kunsu_dir, "2026-08-03-quiet.md", "backend", status="awaiting-release")
+    _write_handoff(kunsu_dir, "2026-08-04-open.md", "backend", created="2026-08-04")
+    assert _run_main(monkeypatch, sub_root) == 0
+    out = capsys.readouterr().out
+    assert "2026-08-01-parked.md" not in out
+    assert "2026-08-03-quiet.md" not in out
+    assert "已回覆待確認" not in out
+    assert "⚠ 未接手 1：" in out
+    assert "2026-08-04-open.md（created 2026-08-04）" in out
+
+
+def test_subrepo_dependency_on_awaiting_release_is_ready(sub_topology, monkeypatch, capsys):
+    kunsu_dir, sub_root = sub_topology
+    _write_handoff(kunsu_dir, "2026-08-01-a.md", "ios-app", status="awaiting-release")
+    _write_handoff(kunsu_dir, "2026-08-02-b.md", "backend", created="2026-08-02",
+                   depends_on="[2026-08-01-a.md]")
+    assert _run_main(monkeypatch, sub_root) == 0
+    out = capsys.readouterr().out
+    assert "2026-08-02-b.md（created 2026-08-02） 可開工" in out
+    assert "等依賴" not in out
+
+
+def _full_scan_result(kunsu_path: str):
+    from app.kunsu_scan import KunsuScanResult
+
+    return KunsuScanResult(
+        kunsu_path=kunsu_path,
+        new_replies=["docs/handoffs/replies/r1.md"],
+        new_applications=["docs/applications/a1.md"],
+        new_reports=["docs/reports/p1.md"],
+    )
+
+
+@pytest.fixture
+def kunsu_topology(tmp_path, registry_path, monkeypatch) -> Path:
+    kunsu_root = _make_git_repo(tmp_path / "kunsu-rel")
+    sub_root = _make_git_repo(tmp_path / "sub-rel")
+    registry_path.write_text(
+        json.dumps({sub_root: [{"kunsu": kunsu_root, "roles": ["backend"]}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("app.kunsu_scan.scan_kunsu", _full_scan_result)
+    return Path(kunsu_root)
+
+
+def test_kunsu_mode_awaiting_release_count(kunsu_topology, monkeypatch, capsys):
+    _write_handoff(kunsu_topology, "2026-08-01-a.md", "backend", status="awaiting-release")
+    _write_handoff(kunsu_topology, "2026-08-02-b.md", "backend", status="Awaiting-Release")
+    _write_handoff(kunsu_topology, "2026-08-03-c.md", "backend")
+    # archive 內的待上線不計入頂層份數
+    _write_handoff(kunsu_topology, "2026-07-01-z.md", "backend",
+                   status="awaiting-release", archived=True)
+    assert _run_main(monkeypatch, str(kunsu_topology)) == 0
+    out = capsys.readouterr().out
+    assert "待上線 2 份（詳軍師沙盤看板）" in out
+
+
+def test_kunsu_mode_no_awaiting_release_no_line(kunsu_topology, monkeypatch, capsys):
+    _write_handoff(kunsu_topology, "2026-08-01-a.md", "backend")
+    assert _run_main(monkeypatch, str(kunsu_topology)) == 0
+    out = capsys.readouterr().out
+    assert "待上線" not in out
+    assert "新回覆 1：" in out
+
+
+def test_kunsu_mode_graph_failure_drops_only_release_line(kunsu_topology, monkeypatch, capsys):
+    _write_handoff(kunsu_topology, "2026-08-01-a.md", "backend", status="awaiting-release")
+
+    def _boom(*a, **k):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("app.handoff_graph.get_handoff_graph", _boom)
+    assert _run_main(monkeypatch, str(kunsu_topology)) == 0
+    out = capsys.readouterr().out
+    assert "待上線" not in out
+    assert "新回覆 1：" in out and "新申請 1：" in out and "新上報 1：" in out
+    assert "降級" not in out

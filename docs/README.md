@@ -17,7 +17,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 
 - 已完成的功能落地紀錄（2026-07-06 起）統一記於 [history/development-log.md](history/development-log.md)，每條含來源回饋、決策取捨、審查與 dogfooding 結果；新完成的工作一律追加至該檔，本節不再逐條列出。
 - 尚未實作與後續評估的項目見上層 [CLAUDE.md](../CLAUDE.md) 的「尚未實作／後續評估」。
-- ADR 的狀態以各檔 frontmatter 為準（現僅 ADR 016 為 proposed，其餘 accepted）。
+- ADR 的狀態以各檔 frontmatter 為準（現全數 accepted）。
 
 ## 文件清單
 
@@ -52,11 +52,12 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 | [adr/2026-07-12-adr-candidate-011-reply-verify-field.md](adr/2026-07-12-adr-candidate-011-reply-verify-field.md) | ADR 011（accepted）：回覆 `verify:` 驗收方式欄位（display-only 開放值域）與交接三分類 |
 | [adr/2026-08-13-adr-candidate-014-sessionstart-hook-activation.md](adr/2026-08-13-adr-candidate-014-sessionstart-hook-activation.md) | ADR 014（accepted）：SessionStart hook 第二階段啟用——事件驅動信箱摘要注入 |
 | [adr/2026-08-13-adr-candidate-015-dispatch-push-notification.md](adr/2026-08-13-adr-candidate-015-dispatch-push-notification.md) | ADR 015（accepted）：派發即推播／回覆即推播——對 ADR 002 推播否決的翻案（限縮於 daemon 輪詢形態） |
-| [adr/2026-08-14-adr-candidate-016-lifecycle-metadata-boundary.md](adr/2026-08-14-adr-candidate-016-lifecycle-metadata-boundary.md) | ADR 016（candidate，待審定）：Invariant #5 例外邊界重述——內文不可變、frontmatter 生命週期 metadata 由發起方維護 |
+| [adr/2026-08-14-adr-candidate-016-lifecycle-metadata-boundary.md](adr/2026-08-14-adr-candidate-016-lifecycle-metadata-boundary.md) | ADR 016（accepted，2026-12-16 審定）：Invariant #5 例外邊界重述——內文不可變、frontmatter 生命週期 metadata 由發起方維護 |
 | [adr/2026-08-29-adr-candidate-017-pretooluse-git-add-guard.md](adr/2026-08-29-adr-candidate-017-pretooluse-git-add-guard.md) | ADR 017（accepted）：軍師 repo `git add` 寬範圍守門——kunsu 首個行為強制點，四要件判準、環境變數逃生門、deny 入統計 |
 | [adr/2026-08-31-adr-candidate-018-commit-declared-scope-contract.md](adr/2026-08-31-adr-candidate-018-commit-declared-scope-contract.md) | ADR 018（accepted）：確認 commit 自「提交 index」改為「提交宣告範圍」——pathspec 兩形契約、上報歸檔腳本化、`MISDECLARED_ARCHIVE_ADD` 偵測 |
 | [adr/2026-09-06-adr-candidate-019-agent-neutral-deployment.md](adr/2026-09-06-adr-candidate-019-agent-neutral-deployment.md) | ADR 019（accepted，2026-10-03 審定）：kunsu 通用化——adapter＝部署目標＋字面對應、Invariant 3 擴為各 agent skill 目錄、ADR 009 第二種確認形態、ADR 001 Consequences 翻案 |
 | [adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md](adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md) | ADR 020（accepted）：軍師沙盤登入自動啟動——修訂 ADR 010 Decision 第 1 項第 3 條，允許使用者親手安裝只含 `RunAtLoad` 的 LaunchAgent |
+| [adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md](adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md) | ADR 021（accepted）：交接本體狀態值域新增 `awaiting-release`（待上線）——軍師端驗收時停放、待上線視同依賴已滿足、本體狀態首次進入分類；修訂 ADR 016 Decision 2 與 ADR 018（原地修改 pathspec、兩個非歸檔訊息前綴） |
 | [brainstorms/2026-09-06-codex-agent-neutral-deployment-requirements.md](brainstorms/2026-09-06-codex-agent-neutral-deployment-requirements.md) | 需求：kunsu 通用化雙部署（R1–R19、AE1–AE8；5-persona review 13 筆） |
 | [plans/2026-09-06-001-feat-codex-agent-neutral-deployment-plan.md](plans/2026-09-06-001-feat-codex-agent-neutral-deployment-plan.md) | 實作計畫：雙部署（U1–U9；4-persona review 14 筆；U8 試點 2026-10-03 單輪全綠、ADR 019 accepted） |
 | [playbooks/codex-pilot.md](playbooks/codex-pilot.md) | 操作教學：Codex 雙端試點腳本用法、可觀測面與手動核對清單 |
@@ -101,6 +102,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 | [plans/2026-10-02-1327-feat-dashboard-kanban-board-plan.md](plans/2026-10-02-1327-feat-dashboard-kanban-board-plan.md) | 實作計畫：軍師沙盤看板化 |
 | [plans/2026-10-03-1034-fix-push-match-exclude-offline-plan.md](plans/2026-10-03-1034-fix-push-match-exclude-offline-plan.md) | 實作計畫：推播匹配排除 offline session |
 | [plans/2026-11-22-1651-feat-env-version-record-template-plan.md](plans/2026-11-22-1651-feat-env-version-record-template-plan.md) | 實作計畫：環境版本正本進軍師範本 |
+| [plans/2026-12-16-1123-feat-batch-receive-awaiting-release-plan.md](plans/2026-12-16-1123-feat-batch-receive-awaiting-release-plan.md) | 實作計畫：批次收件與待上線狀態（ADR 021） |
 | [solutions/best-practices/git-porcelain-scan-script-pitfalls.md](solutions/best-practices/git-porcelain-scan-script-pitfalls.md) | 學習：撰寫 git porcelain 掃描腳本的四個陷阱 |
 | [solutions/workflow-issues/handoff-done-closure-gap.md](solutions/workflow-issues/handoff-done-closure-gap.md) | 學習：handoff done 收尾閉環四斷點——觸發詞、流程步驟、輸出提示與憲章同步 |
 | [solutions/workflow-issues/handoff-intercept-point-selection.md](solutions/workflow-issues/handoff-intercept-point-selection.md) | 學習：handoff 暫離回報與攔截點選擇——切任務無回報導致交接狀態失真 |

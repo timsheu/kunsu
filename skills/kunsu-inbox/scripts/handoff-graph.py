@@ -15,10 +15,12 @@ handoff-graph.py — 交接依賴圖 CLI：印固定前綴文字行供 kunsu-inb
     DEP_UNRESOLVED:<檔名>\t<目標>\t<原因>
     DEP_ANOMALY:<檔名>\t<種類>
     DEP_ERROR:<訊息>            （建圖或匯入失敗，advisory）
-    DEP_NONE                    （無任何 DEP／DEP_CYCLE／DEP_UNRESOLVED／DEP_ANOMALY 行時）
+    DEP_NONE                    （無任何 DEP／DEP_CYCLE／DEP_UNRESOLVED／DEP_ANOMALY／DEP_ERROR 行時）
+    PARKED:<檔名>\t<線別>        （頂層本體 status 為待上線者，依檔名排序；無線別時線別欄為空）
 
 `--role` 給定時 DEP: 行只列 to: 為該角色代碼的交接（子 repo 模式 4a）；
-異常類行不受角色過濾（軍師模式 4b 亦需）。
+異常類行不受角色過濾（軍師模式 4b 亦需）；PARKED: 行比照 DEP: 行依 to: 過濾。
+PARKED: 行的有無不影響 DEP_NONE 的判斷，兩者可並存。
 
 推導邏輯單一來源：kunsu-dashboard app/handoff_graph.py（比照 session_hook.py
 推算沙盤路徑並延遲匯入）；本腳本零圖邏輯，模型不得手算依賴。
@@ -58,7 +60,7 @@ def main(argv: list[str]) -> int:
         return 0
     try:
         sys.path.insert(0, str(_DASHBOARD_ROOT))
-        from app.handoff_graph import DERIVED_WAITING, get_handoff_graph
+        from app.handoff_graph import DERIVED_WAITING, LOCATION_TOP, get_handoff_graph
 
         graph = get_handoff_graph(kunsu)
     except Exception as e:  # noqa: BLE001 — advisory：任何失敗只印一行
@@ -83,9 +85,15 @@ def main(argv: list[str]) -> int:
         lines.append(f"DEP_ERROR:{e.filename}: {e.error}")
 
     if not lines:
-        print("DEP_NONE")
-    else:
-        print("\n".join(lines))
+        lines.append("DEP_NONE")
+    for filename in sorted(graph.nodes):
+        node = graph.nodes[filename]
+        if node.location != LOCATION_TOP or not node.is_awaiting_release:
+            continue
+        if role and node.to_role != role:
+            continue
+        lines.append(f"PARKED:{filename}\t{node.series or ''}")
+    print("\n".join(lines))
     return 0
 
 

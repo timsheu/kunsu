@@ -4,10 +4,14 @@ subrepo_status.py — 子專案模式狀態判斷（4a Python 版）
 複製 skills/kunsu-inbox/SKILL.md 步驟 4a-1 至 4a-4 的邏輯：
 掃描軍師的交接文件頂層（不遞迴），對 to: 為本角色的交接文件判斷回覆狀態，
 分類為「未接手」、「部分完成」、「已回覆待確認」、「to: 不符清單」、或「異常」，
+本體 frontmatter status 為待上線（awaiting-release，比對前去空白、轉小寫）者
+不論最新回覆為何（含無回覆）一律歸「待上線」，不進前三類；
 並帶出最新回覆的選填欄位 verify（驗收方式，ADR 011，display-only）與最新回覆首句摘錄
 （latest_reply_excerpt，沙盤與 SessionStart hook 顯示專用，非分類依據；分類分支零改動）。
 
-⚠️ 維護提示：本模組邏輯對齊 skills/kunsu-inbox/SKILL.md 步驟 4a。
+⚠️ 維護提示：本模組邏輯對齊 skills/kunsu-inbox/SKILL.md 步驟 4a
+   （含 4a-3「本體 status 為 awaiting-release → 不列出」一列：SKILL 端不列出，
+   本模組另收進 awaiting_release 清單供沙盤與原彙整頁呈現）。
    修改 SKILL.md 步驟 4a 時，請同步更新本模組並重跑
    skills/kunsu-dashboard/tests/test_subrepo_status.py。
 """
@@ -20,6 +24,8 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 import yaml  # PyYAML — 列於 requirements.txt
+
+from app.handoff_graph import STATUS_AWAITING_RELEASE
 
 # ── 回覆檔名後綴解析：-reply-YYYY-MM-DD.md 或 -reply-YYYY-MM-DD-N.md ────────
 # 不可用字串降序排列：ASCII 中 '-'(45) < '.'(46)，同日多份時「無後綴」的基礎回覆
@@ -84,6 +90,8 @@ class SubrepoStatusResult:
         partial_done:     部分完成（to∈our_roles，最新回覆 status: partial/blocked
                           或未知值——有回覆就不是未接手，未知值保守列出不略過）
         awaiting_confirm: 已回覆待確認（to∈our_roles，最新回覆 status: submitted）
+        awaiting_release: 待上線（to∈our_roles，本體 status: awaiting-release；
+                          不論最新回覆為何、含無回覆，優先於前三類）
         unknown_to:       to: 不符清單（to∉all_known_roles）
         errors:           異常清單（frontmatter 缺必要欄位或解析失敗）
     """
@@ -93,6 +101,7 @@ class SubrepoStatusResult:
     awaiting_confirm: list[HandoffInfo] = field(default_factory=list)
     unknown_to: list[UnknownToItem] = field(default_factory=list)
     errors: list[ErrorItem] = field(default_factory=list)
+    awaiting_release: list[HandoffInfo] = field(default_factory=list)
 
 
 # ── 內部輔助函式 ────────────────────────────────────────────────────────────────
@@ -302,10 +311,11 @@ def get_subrepo_status(
         kunsu_path:      此軍師的絕對路徑。
 
     Returns:
-        SubrepoStatusResult，含五個分類清單：
+        SubrepoStatusResult，含六個分類清單：
         - not_picked_up:    未接手
         - partial_done:     部分完成
         - awaiting_confirm: 已回覆待確認
+        - awaiting_release: 待上線（本體 status 優先於回覆狀態）
         - unknown_to:       to: 不符清單
         - errors:           frontmatter 缺欄位等異常（不中斷整體判斷）
     """
@@ -315,6 +325,7 @@ def get_subrepo_status(
     not_picked_up: list[HandoffInfo] = []
     partial_done: list[HandoffInfo] = []
     awaiting_confirm: list[HandoffInfo] = []
+    awaiting_release: list[HandoffInfo] = []
     unknown_to: list[UnknownToItem] = []
     errors: list[ErrorItem] = []
 
@@ -326,6 +337,7 @@ def get_subrepo_status(
             awaiting_confirm=awaiting_confirm,
             unknown_to=unknown_to,
             errors=errors,
+            awaiting_release=awaiting_release,
         )
 
     # ── 4a-3 前置：預先索引全部回覆 ─────────────────────────────────────────
@@ -402,6 +414,9 @@ def get_subrepo_status(
         # 缺省、空值與純空白正規化為 None
         series_raw = fm.get("series")
         series = (str(series_raw).strip() or None) if series_raw is not None else None
+        # 本體 status：只用來判斷待上線；YAML 可能轉型，一律 str() 後去空白、轉小寫
+        body_status_raw = fm.get("status")
+        body_status = str(body_status_raw).strip().lower() if body_status_raw is not None else ""
 
         # ── 4a-2 步驟 3：依 to: 值分類（三路分支） ────────────────────────────
         if to_role in our_roles:
@@ -450,8 +465,11 @@ def get_subrepo_status(
         )
 
         # ── 依 SKILL.md 4a-3 表格分類 ─────────────────────────────────────────
+        # 本體待上線優先：等的是上線決定，不論最新回覆為何（含無回覆）都不進前三類
         # 判準是「有無回覆」：有回覆就不是未接手（ADR 011）
-        if latest_reply_status is None:
+        if body_status == STATUS_AWAITING_RELEASE:
+            awaiting_release.append(info)
+        elif latest_reply_status is None:
             not_picked_up.append(info)
         elif latest_reply_status == "submitted":
             awaiting_confirm.append(info)
@@ -468,4 +486,5 @@ def get_subrepo_status(
         awaiting_confirm=awaiting_confirm,
         unknown_to=unknown_to,
         errors=errors,
+        awaiting_release=awaiting_release,
     )

@@ -1,6 +1,6 @@
 ---
 name: kunsu-inbox
-version: 0.15.2
+version: 0.16.0
 description: |
   查詢跨 repo 協作信箱：列出軍師（規劃協調中心）中待接手的交接文件，或回報新抵達的回覆。
   觸發語：/kunsu-inbox、檢查信箱、有沒有待接手的交接、有沒有新的 handoff、
@@ -139,7 +139,7 @@ Glob("{kunsu_path}/docs/handoffs/*.md")
 此 Glob 僅取頂層 `.md` 檔案。若結果路徑中含 `/replies/` 或 `/archive/` 子目錄，略過（正常情況不應出現，因 `*.md` 不遞迴）。
 
 對每個掃描到的 handoff 檔案：
-1. `Read` 其 frontmatter（至少讀取 `title`、`from`、`to`、`created`）
+1. `Read` 其 frontmatter（至少讀取 `title`、`from`、`to`、`created`、`status`；`status` 為本體狀態，比對前去空白、轉小寫，用於 4a-3 的待上線判斷）
 2. 取得 handoff 的**檔名**（basename，含 `.md` 後綴），記為 `HANDOFF_FILENAME`
 3. 判斷 `to:` 值：
    - 若 `to` ∈ `our_roles`（本 repo 在此軍師的角色集合）→ **納入主處理流程**（步驟 4a-3）
@@ -167,10 +167,11 @@ Glob("{kunsu_path}/docs/handoffs/replies/*.md")
    >
    > 範例：`...-reply-2026-07-06-2.md` (n=2) 比 `...-reply-2026-07-06.md` (n=1) 新。
 
-4. 依最新回覆狀態分類：
+4. 依本體狀態與最新回覆狀態分類（第一列優先，命中即不看回覆）：
 
    | 情況 | 分類 |
    |------|------|
+   | 本體 `status` 為 `awaiting-release`（待上線） | **略過，不列出**（不論最新回覆為何，含無回覆） |
    | 無符合的回覆（零筆） | **未接手** |
    | 最新回覆 `status: partial` | **部分完成** |
    | 最新回覆 `status: blocked` | **部分完成**（另標 ⛔ 卡關） |
@@ -178,7 +179,11 @@ Glob("{kunsu_path}/docs/handoffs/replies/*.md")
    | 最新回覆 `status: submitted` | **已回覆待確認** |
    | 最新回覆 `status: done` | **略過，不列出** |
 
-   分類判準是「有無回覆」：有回覆就不是未接手。「部分完成」與「已回覆待確認」
+   待上線表示接手方工作已完成、軍師端已驗收 staging 結果，交接只等上正式環境；
+   等的是上線決定，子專案沒有待辦，因此不列出。上線後由軍師以 handoff skill 的
+   done 子指令歸檔。軍師沙盤另以「待上線」一欄（看板）與一組（原彙整頁）呈現。
+
+   其餘列的分類判準是「有無回覆」：有回覆就不是未接手。「部分完成」與「已回覆待確認」
    的項目一併呈現最新回覆的 `verify` 值（**驗收欄**）——建議代碼轉中文標籤
    （`needs-deploy`→需上線測試、`testable-now`→馬上可測、`needs-device`→
    需實機測試；比對前正規化為小寫），其他字串原樣顯示，缺省顯示 `—`。
@@ -196,9 +201,10 @@ Glob("{kunsu_path}/docs/handoffs/replies/*.md")
 python3 "<skill 目錄>/scripts/handoff-graph.py" "{kunsu_abs_path}" --role "{我的角色代碼}"
 ```
 
-- 每行 `DEP:<檔名>\t<ready|waiting>\t<在等的檔名逗號分隔>` → 該交接的推導態：`ready`＝**可開工**（全部直接依賴的本體 `status: done`）、`waiting`＝**等依賴**（附在等哪些）；未列出的交接為孤立節點（無依賴宣告亦無人依賴），不標推導態
+- 每行 `DEP:<檔名>\t<ready|waiting>\t<在等的檔名逗號分隔>` → 該交接的推導態：`ready`＝**可開工**（全部直接依賴的本體 `status` 為 `done` 或待上線 `awaiting-release`）、`waiting`＝**等依賴**（附在等哪些）；未列出的交接為孤立節點（無依賴宣告亦無人依賴），不標推導態
 - `DEP_CYCLE:`／`DEP_UNRESOLVED:`／`DEP_ANOMALY:`／`DEP_ERROR:` → 顯式列於輸出尾端「依賴圖異常」段（不靜默略過；`DEP_ERROR` 表示建圖失敗，只降級此段）
 - `DEP_NONE` → 無任何依賴宣告，輸出不加「依賴」欄
+- `PARKED:` 行（待上線本體清單）子 repo 模式不使用：待上線交接已於 4a-3 略過
 
 推導態與回覆分類正交：「未接手＋可開工」＝營該動了、「未接手＋等依賴」＝正當空等；「部分完成」或「已回覆待確認」仍可能等依賴（並列顯示，不互抑）。
 
@@ -298,7 +304,9 @@ bash "<skill 目錄>/scripts/scan-reports.sh" "{CURRENT_ROOT}"
 python3 "<skill 目錄>/scripts/handoff-graph.py" "{CURRENT_ROOT}"
 ```
 
-圖只讀檔不讀 git，4b-3 tripwire 停止彙整時本段仍照印。彙整為一行：可開工 N／等依賴 M，另有 `DEP_CYCLE`／`DEP_UNRESOLVED`／`DEP_ANOMALY`／`DEP_ERROR` 時逐筆列出（不靜默略過）；`DEP_NONE` 則省略本段。
+圖只讀檔不讀 git，4b-3 tripwire 停止彙整時本段仍照印。彙整為一行：可開工 N／等依賴 M，另有 `DEP_CYCLE`／`DEP_UNRESOLVED`／`DEP_ANOMALY`／`DEP_ERROR` 時逐筆列出（不靜默略過）；`DEP_NONE` 則省略依賴圖這一行。
+
+另讀 `PARKED:<檔名>\t<線別>` 行（頂層本體為待上線的交接，依檔名排序；無線別時 tab 後為空）：計份數 N，N > 0 時於正常輸出加一行「待上線 N 份」並指向軍師沙盤看板；零份不印。`DEP_NONE` 可與 `PARKED:` 並存（沒有任何依賴宣告、但有待上線交接時，輸出為 `DEP_NONE` 接 `PARKED:` 行），兩者各自判斷，`DEP_NONE` 不代表沒有待上線。建圖失敗（`DEP_ERROR`）時不印待上線一行，其餘段落照常。
 
 **4b-2. 解析腳本輸出：**
 
@@ -347,8 +355,9 @@ Edit 與 git mv 之間，頂層 ` M` 中間態亦會觸發，續行完成歸檔�
 
 （各段為零時改列：目前沒有未 commit 的新回覆。／目前沒有待審申請。／目前沒有待閱上報。）
 
-交接依賴圖：可開工 {N}／等依賴 {M}（4b-1b；`DEP_NONE` 時省略本段）
+交接依賴圖：可開工 {N}／等依賴 {M}（4b-1b；`DEP_NONE` 時省略本行）
 {有異常時逐筆：  ⟳ 循環：…／無法解析：… → …（原因）／異常：…（種類）}
+待上線 {P} 份（詳軍師沙盤看板「待上線」欄；4b-1b 的 `PARKED:` 行計數，零份不印）
 ```
 
 > **「未 commit 即未處理」** 的前提：軍師的慣例是彙整回覆後才 commit，因此 uncommitted 回覆視為尚未處理的標記。若提前 commit，已彙整者在此不再顯示。
@@ -427,7 +436,9 @@ context——長駐 session 按 `/clear` 即攤開信箱，不必再手動觸發
 - **只告知不開工**：輸出僅含分類摘要（每分類上限 5 筆＋「另有 N 筆」）與提示
   行，授權邊界三條全數適用。子專案模式的「部分完成」「已回覆待確認」每行尾端
   以「｜摘錄「…」」附最新回覆首句摘錄（沙盤資料層唯讀擷取、非斷言，標籤與引號讓 agent 能辨識為引用），讓久懸件的內容物
-  進度不被容器遮蔽；摘錄為空時零後綴。
+  進度不被容器遮蔽；摘錄為空時零後綴。本體待上線的交接不在子專案三段內（同 4a-3）；
+  軍師模式在依賴圖異常行之後加一行「待上線 N 份（詳軍師沙盤看板）」，N 取自依賴圖
+  模組的頂層節點，零份不印，建圖失敗只少這一行。
 - **靜默與降級**：未登記 repo 零輸出；任何錯誤一律 exit 0 不阻斷 session
   啟動——身分確認前（如註冊表毀損）靜默，身分確認後（如沙盤模組／PyYAML
   缺失）輸出單行降級提示。
@@ -657,13 +668,14 @@ project_doc_max_bytes = 65536
 
 ## 依賴聲明
 
-本 skill 依賴同 toolkit 內建的 `handoff` skill（v0.24.1，原始碼位於本 repo `skills/handoff/`）所定義的下列慣例。兩者共同發版、慣例定義以本 repo 為準；handoff 改動若觸及下表任一列須同步核查本 skill，未觸及者不需。
+本 skill 依賴同 toolkit 內建的 `handoff` skill（v0.25.0，原始碼位於本 repo `skills/handoff/`）所定義的下列慣例。兩者共同發版、慣例定義以本 repo 為準；handoff 改動若觸及下表任一列須同步核查本 skill，未觸及者不需。
 
 | 項目 | 慣例 |
 |------|------|
 | 回覆檔命名 | `{原交接檔名}-reply-YYYY-MM-DD.md`；同日多份加 `-2`、`-3`… |
 | `in_reply_to` 值 | 原交接檔名，**含 `.md` 後綴** |
 | `status` 可能值 | `submitted`（預設）/ `partial` / `blocked` / `done` |
+| 本體 `status` 待上線值 | `awaiting-release`（顯示為「待上線」，比對前去空白、轉小寫）：由 handoff skill 寫入交接本體；本 skill 4a-3 不列出、4a-3b 視同依賴已滿足、4b-1b 以 `PARKED:` 行計份數 |
 | `verify` 欄位 | 選填，驗收方式（ADR 011）。建議代碼 `needs-deploy`／`testable-now`／`needs-device`（全小寫 kebab-case，顯示端查找前正規化為小寫），開放值域（其他字串原樣顯示）、缺省不顯示（純空白字串視同缺省）；不跨回覆繼承（只讀最新回覆）；display-only，不參與任何比對邏輯與 tripwire |
 | 信箱目錄 | `docs/handoffs/replies/`（一律在軍師 repo 內）|
 | `in_reply_to` 比對方式 | 精確字串比對，含後綴 |
