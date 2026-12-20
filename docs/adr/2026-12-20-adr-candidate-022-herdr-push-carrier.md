@@ -2,12 +2,12 @@
 title: ADR Candidate 022 — 推播載體改為 herdr
 date: 2026-12-20
 type: adr
-status: candidate
+status: accepted
 ---
 
 # ADR 022：派發即推播與回覆即推播改由 herdr 送出
 
-> 狀態：**Candidate**（2026-12-20 提出，待使用者審定；源自 [herdr 推播計畫](../plans/2026-12-20-2148-feat-herdr-push-notification-plan.md)，該計畫的方向與四項取捨已於同日的需求對話由使用者定案，實作規劃經一輪文件審查並加派安全視角審查）。機制已隨該計畫落地於同一個 PR；合併該 PR 即代表採納本 ADR，合併前須把本檔 `status` 改為 `accepted`。
+> 狀態：**Accepted**（2026-12-20 使用者審定；源自 [herdr 推播計畫](../plans/2026-12-20-2148-feat-herdr-push-notification-plan.md)，該計畫的方向與四項取捨已於同日的需求對話由使用者定案，實作規劃經一輪文件審查並加派安全視角審查）。機制已隨該計畫落地於同一個 PR；審定於程式碼審查修正完成之後。
 
 ## Context
 

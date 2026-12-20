@@ -17,7 +17,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 
 - 已完成的功能落地紀錄（2026-07-06 起）統一記於 [history/development-log.md](history/development-log.md)，每條含來源回饋、決策取捨、審查與 dogfooding 結果；新完成的工作一律追加至該檔，本節不再逐條列出。
 - 尚未實作與後續評估的項目見上層 [CLAUDE.md](../CLAUDE.md) 的「尚未實作／後續評估」。
-- ADR 的狀態以各檔 frontmatter 為準（001–021 accepted；022 為 candidate，待審定）。
+- ADR 的狀態以各檔 frontmatter 為準（現全數 accepted）。
 
 ## 文件清單
 
@@ -58,7 +58,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 | [adr/2026-09-06-adr-candidate-019-agent-neutral-deployment.md](adr/2026-09-06-adr-candidate-019-agent-neutral-deployment.md) | ADR 019（accepted，2026-10-03 審定）：kunsu 通用化——adapter＝部署目標＋字面對應、Invariant 3 擴為各 agent skill 目錄、ADR 009 第二種確認形態、ADR 001 Consequences 翻案 |
 | [adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md](adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md) | ADR 020（accepted）：軍師沙盤登入自動啟動——修訂 ADR 010 Decision 第 1 項第 3 條，允許使用者親手安裝只含 `RunAtLoad` 的 LaunchAgent |
 | [adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md](adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md) | ADR 021（accepted）：交接本體狀態值域新增 `awaiting-release`（待上線）——軍師端驗收時停放、待上線視同依賴已滿足、本體狀態首次進入分類；修訂 ADR 016 Decision 2 與 ADR 018（原地修改 pathspec、兩個非歸檔訊息前綴） |
-| [adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md](adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md) | ADR 022（candidate，待審定）：派發即推播與回覆即推播改由 herdr 送出——以收方 pane 工作目錄定址、只送等待輸入者、送出前檢查畫面、移除 session 傳訊工具路徑；修訂 ADR 015 Decision 2／6 與 ADR 019 |
+| [adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md](adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md) | ADR 022（accepted）：派發即推播與回覆即推播改由 herdr 送出——以收方 pane 工作目錄定址、只送等待輸入者、送出前檢查畫面、移除 session 傳訊工具路徑；修訂 ADR 015 Decision 2／6 與 ADR 019 |
 | [brainstorms/2026-09-06-codex-agent-neutral-deployment-requirements.md](brainstorms/2026-09-06-codex-agent-neutral-deployment-requirements.md) | 需求：kunsu 通用化雙部署（R1–R19、AE1–AE8；5-persona review 13 筆） |
 | [plans/2026-09-06-001-feat-codex-agent-neutral-deployment-plan.md](plans/2026-09-06-001-feat-codex-agent-neutral-deployment-plan.md) | 實作計畫：雙部署（U1–U9；4-persona review 14 筆；U8 試點 2026-10-03 單輪全綠、ADR 019 accepted） |
 | [playbooks/codex-pilot.md](playbooks/codex-pilot.md) | 操作教學：Codex 雙端試點腳本用法、可觀測面與手動核對清單 |

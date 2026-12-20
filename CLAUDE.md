@@ -18,7 +18,7 @@ docs/
   README.md            → 文件中心主索引
   brainstorms/         → 需求（種子：2026-07-06 需求彙整）
   plans/               → 實作計畫（/ce-plan 產出）
-  adr/                 → ADR（001–021 accepted；022 為 candidate，待審定）
+  adr/                 → ADR（001–022 accepted）
   solutions/           → 可重用學習與解法（/ce-compound 產出，YAML frontmatter 依 module/tags/problem_type 可搜尋）
   playbooks/           → 操作教學（端到端工作流程、軍師沙盤導覽；手工維護，自 README 拆出的教學唯一落點）
   history/             → 開發日誌（已完成條目自 CLAUDE.md 遷出，新條目追加於此）
@@ -76,7 +76,7 @@ install.sh             → 部署至 ~/.claude/skills/ 與 ~/.agents/skills/（C
 | [docs/README.md](docs/README.md) | 文件中心主索引 |
 | [docs/playbooks/end-to-end-workflow.md](docs/playbooks/end-to-end-workflow.md) | 操作教學：端到端工作流程（README 只留門面摘要） |
 | [docs/playbooks/dashboard.md](docs/playbooks/dashboard.md) | 操作教學：軍師沙盤安裝與頁面導覽 |
-| [docs/adr/](docs/adr/) | ADR 001–022；status 以各檔 frontmatter 為準（001–021 accepted，022 candidate） |
+| [docs/adr/](docs/adr/) | ADR 001–022；status 以各檔 frontmatter 為準（現全數 accepted） |
 
 ## 開發狀態
 
