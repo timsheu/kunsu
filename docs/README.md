@@ -58,6 +58,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 | [adr/2026-09-06-adr-candidate-019-agent-neutral-deployment.md](adr/2026-09-06-adr-candidate-019-agent-neutral-deployment.md) | ADR 019（accepted，2026-10-03 審定）：kunsu 通用化——adapter＝部署目標＋字面對應、Invariant 3 擴為各 agent skill 目錄、ADR 009 第二種確認形態、ADR 001 Consequences 翻案 |
 | [adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md](adr/2026-10-01-adr-candidate-020-dashboard-login-autostart.md) | ADR 020（accepted）：軍師沙盤登入自動啟動——修訂 ADR 010 Decision 第 1 項第 3 條，允許使用者親手安裝只含 `RunAtLoad` 的 LaunchAgent |
 | [adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md](adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md) | ADR 021（accepted）：交接本體狀態值域新增 `awaiting-release`（待上線）——軍師端驗收時停放、待上線視同依賴已滿足、本體狀態首次進入分類；修訂 ADR 016 Decision 2 與 ADR 018（原地修改 pathspec、兩個非歸檔訊息前綴） |
+| [adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md](adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md) | ADR 022（accepted）：派發即推播與回覆即推播改由 herdr 送出——以收方 pane 工作目錄定址、只送等待輸入者、送出前檢查畫面、移除 session 傳訊工具路徑；修訂 ADR 015 Decision 2／6 與 ADR 019 |
 | [brainstorms/2026-09-06-codex-agent-neutral-deployment-requirements.md](brainstorms/2026-09-06-codex-agent-neutral-deployment-requirements.md) | 需求：kunsu 通用化雙部署（R1–R19、AE1–AE8；5-persona review 13 筆） |
 | [plans/2026-09-06-001-feat-codex-agent-neutral-deployment-plan.md](plans/2026-09-06-001-feat-codex-agent-neutral-deployment-plan.md) | 實作計畫：雙部署（U1–U9；4-persona review 14 筆；U8 試點 2026-10-03 單輪全綠、ADR 019 accepted） |
 | [playbooks/codex-pilot.md](playbooks/codex-pilot.md) | 操作教學：Codex 雙端試點腳本用法、可觀測面與手動核對清單 |
@@ -103,8 +104,10 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 | [plans/2026-10-03-1034-fix-push-match-exclude-offline-plan.md](plans/2026-10-03-1034-fix-push-match-exclude-offline-plan.md) | 實作計畫：推播匹配排除 offline session |
 | [plans/2026-11-22-1651-feat-env-version-record-template-plan.md](plans/2026-11-22-1651-feat-env-version-record-template-plan.md) | 實作計畫：環境版本正本進軍師範本 |
 | [plans/2026-12-16-1123-feat-batch-receive-awaiting-release-plan.md](plans/2026-12-16-1123-feat-batch-receive-awaiting-release-plan.md) | 實作計畫：批次收件與待上線狀態（ADR 021） |
+| [plans/2026-12-20-2148-feat-herdr-push-notification-plan.md](plans/2026-12-20-2148-feat-herdr-push-notification-plan.md) | 需求與實作計畫：以 herdr 推播取代 session 傳訊工具（ADR 022） |
 | [plans/2026-12-16-1124-feat-tsuphoo-reply-digest-plan.md](plans/2026-12-16-1124-feat-tsuphoo-reply-digest-plan.md) | 需求：主簿——回覆抵達即預消化（檔案事件觸發的無頭唯讀摘要；僅含需求，實作前須有新 ADR 審定） |
 | [solutions/best-practices/git-porcelain-scan-script-pitfalls.md](solutions/best-practices/git-porcelain-scan-script-pitfalls.md) | 學習：撰寫 git porcelain 掃描腳本的四個陷阱 |
+| [solutions/best-practices/terminal-screen-check-needs-real-capture-fixtures.md](solutions/best-practices/terminal-screen-check-needs-real-capture-fixtures.md) | 學習：以終端畫面判斷能否送出按鍵時，規則與夾具都必須來自真實擷取 |
 | [solutions/workflow-issues/handoff-done-closure-gap.md](solutions/workflow-issues/handoff-done-closure-gap.md) | 學習：handoff done 收尾閉環四斷點——觸發詞、流程步驟、輸出提示與憲章同步 |
 | [solutions/workflow-issues/handoff-intercept-point-selection.md](solutions/workflow-issues/handoff-intercept-point-selection.md) | 學習：handoff 暫離回報與攔截點選擇——切任務無回報導致交接狀態失真 |
 | [solutions/workflow-issues/assertion-level-discipline-coverage-gap.md](solutions/workflow-issues/assertion-level-discipline-coverage-gap.md) | 學習：斷言層級紀律兩輪演進——掛載點覆蓋缺口、時效陷阱與讀寫雙態措辭 |

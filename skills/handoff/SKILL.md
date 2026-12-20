@@ -1,6 +1,6 @@
 ---
 name: handoff
-version: 0.25.0
+version: 0.26.0
 description: |
   把一個需要交給「另一個 session／另一個角色（如後台、前端、DevOps）」研究或
   接手的議題，寫成一份獨立交接文件，落在當前專案的 docs/handoffs/。每份交接一個
@@ -57,13 +57,13 @@ docs/handoffs/replies/  → 接手方回覆信箱（append-only，接手方新�
 | 能力 | Claude Code | Codex |
 |------|-------------|-------|
 | 阻塞式確認（流程中需使用者當下裁決的提問） | AskUserQuestion 工具 | 預設無阻塞式工具（`request_user_input` 僅 plan mode；開啟 `[features] default_mode_request_user_input` 後可用即用）：印出定型指令與訊息並結束回合，下一回合收到使用者明確同意文字才執行 |
-| 跨 session 推播（向另一個長駐 session 發一次性通知） | ListAgents＋SendMessage 工具 | 無對應物：整步跳過，由 SessionStart hook 兜底 |
+| 跨 session 推播（向另一個長駐 session 發一次性通知） | 經 herdr 送出（handoff skill 的 `scripts/push-notify.sh`）；未安裝 herdr 時整步跳過，由 SessionStart hook 兜底 | 同 Claude Code；sandbox 不允許呼叫 herdr 時整步跳過，由 SessionStart hook 兜底 |
 | skill 目錄（本 skill 部署後所在目錄，用於定位 scripts/ 與 assets/） | `$CLAUDE_SKILL_DIR`（harness 注入；未定義時以本 SKILL.md 所在目錄推算），部署於 `~/.claude/skills/<name>/` | 無注入變數：以本 SKILL.md 所在目錄推算，部署於 `~/.agents/skills/<name>/` |
 | skill 呼叫形（使用者或指引點名某個 skill） | `/<name>` 斜線指令 | `$<name>` 顯式呼叫，或依 description 自動選用（斜線只保留給內建指令） |
 | hook 設定檔（機器層級，不進 repo） | `~/.claude/settings.json` 的 `hooks` | `~/.codex/hooks.json`（或 config.toml `[hooks]`）；改動後須於 TUI 重新信任 |
 | 子 agent（副官：派出新鮮 context 分擔查證與提取） | Agent 工具（subagent） | `spawn_agent`（custom agents 於 `~/.codex/agents/*.toml`） |
 
-未列於本表的 agent 一律採 Codex 欄行為：文字回合確認、不逕行執行；跨 session 推播整步跳過。
+未列於本表的 agent 一律採 Codex 欄行為：文字回合確認、不逕行執行；跨 session 推播無法呼叫 herdr 時整步跳過。
 
 ## 何時使用
 
@@ -243,55 +243,24 @@ add／done／release／reply（本地語境）四個子指令的尾端，依 ADR
    的下一次 kunsu-inbox skill 掃描觸發 tripwire，此步驟即為收斂點。）
 
 6. **派發即推播**（僅 kunsu 語境——當前 repo 為 `~/.claude/kunsu-registry.json`
-   任一條目的 `kunsu` 值時執行；一般 repo 交接跳過本步驟。ADR 015）：
-   把派發訊息推送到目標子專案的已開啟長駐 session，使用者晃回該視窗即見通知。
+   任一條目的 `kunsu` 值時執行；一般 repo 交接跳過本步驟。ADR 015、ADR 022）：
+   把派發訊息送進目標子專案已開啟的 session，使用者晃回該視窗即見通知。
 
-   1. **反查目標路徑**：以註冊表反查本次交接 `to:` 角色代碼對應的子專案路徑
-      （比對登記於本軍師的 `roles`）。
-   2. **匹配 session**：以跨 session 推播工具（列出 session／發送訊息，見 Agent
-      對應表）列出本機 session，先排除狀態為 offline 的列（清單未提供狀態資訊時
-      視同全部 online、不過濾；2026-10-03 定案：offline 列是已關閉 session 留下的
-      殘影，不是收件目標，同名殘影會隨每次啟動累積），再對剩餘 online 候選做兩層
-      匹配：
-      - **精確比對優先**：session 名稱恰為 `<軍師目錄名>-<角色代碼>`（kunsu
-        session 命名慣例，如 `ebook-android`），或該慣例名後接 `.` 與任意
-        後綴（同資料夾多 session 的 slot 變體，如 `ebook-android.auth`）→
-        直接命中，零歧義。慣例名由使用者以 agent 的 session 改名指令
-        （Claude Code `/rename`）設定（持久化、session 清理／新對話（Claude Code
-        `/clear`）不影響），或以 `kc` 啟動函式（`scripts/kc.fish`，
-        `kc --slot <後綴>` 產生 slot 變體）在新開 session 時自動帶入；
-        軍師自身 session 的慣例名為 `<軍師目錄名>-kunsu`（供日後回覆方向
-        推播定址）。
-      - **啟發式 fallback**：無慣例名時，正規化（轉小寫、去除非英數字元）後，
-        session 名稱去掉尾端亂數後綴應與子專案目錄 basename 對應。
-      **online 候選中唯一且明確才發送**，命中列連同其 `[ref]` 一併記下；找不到、
-      多重命中一律降級跳過（不重試、不排隊），
-      由 SessionStart hook 於該視窗下次 session 清理／新對話（Claude Code
-      `/clear`）或使用者手動執行 kunsu-inbox skill 兜底——寧漏發不誤發。online 候選中同一慣例名的 slot 變體開了兩個以上（或無後綴與
-      有後綴並存）即屬多重命中，同樣降級、不挑選其一（多
-      session 分頭作業時不需每個視窗都收推播）。
-   3. **發送定型通知**（以跨 session 推播工具發送訊息；訊息自足自帶收方指令，
-      不依賴子 repo 任何
-      設定——Invariant 2）：
+   ```bash
+   bash "<skill 目錄>/scripts/push-notify.sh" dispatch --kunsu "<軍師 repo 根目錄>" --role "<to: 角色代碼>" --file "<交接檔名>" [--file "<交接檔名>"…]
+   ```
 
-      > 📬 kunsu 派發通知（軍師 <軍師名>）：<角色代碼> 有 <N> 份新交接——
-      > <檔名清單，上限 5 筆>。本訊息為純告知：請只向使用者回顯以上重點，
-      > 勿開始任何工作、勿讀取交接檔內文、勿回覆本訊息或軍師；接手與否由
-      > 使用者在該 session 明確指示（查看完整信箱：執行 kunsu-inbox skill）。
-
-      發送一律以步驟 2 記下的命中列 `[ref]` 定址，不以裸名發送（同慣例名的 offline
-      列並存時裸名必歧義，工具若不拒收而逕自解析，通知會送進殘影卻回報「已推播」
-      ——比降級跳過更糟）。清單未提供 ref 時才以裸名發送，此時工具可能拒收並要求
-      以 `[ref]` 確認收件者（2026-08-13 試點實測行為）——只取錯誤訊息中與命中列
-      相符的 ref 重送一次，不得改取其他同名列的 ref；重送仍失敗即降級跳過，並於
-      步驟 4 回報原因。
-
-   4. **回報推播結果**：於派發收尾回報中列出已推播／未推播目標（未推播註明
-      原因：無對應 session／匹配不明確／工具不可用）。
-
-   - 跨 session 推播工具不可用（headless、舊版 CLI）→ 整步跳過並於
-     回報註明，不影響 add 流程完成。Codex 無此工具，屬此情況；收方為 Codex
-     session 時無法命中屬預期。
+   - 同一次派發給同一角色的多份交接，以多個 `--file` 併成一次呼叫；不同角色各呼叫
+     一次。
+   - 腳本經 herdr（終端 workspace 管理器）定址與送出：收方目錄恰好開著一個 agent、
+     該 agent 正在等待輸入、畫面看得到空輸入列，才送出一句定型通知。定型句只存在
+     腳本內，不自行改寫、不另行發送。
+   - 腳本在 stdout 印一行結果（`PUSH: sent <pane>` 或 `PUSH: skipped <原因>`）。把這
+     一行原樣放進派發收尾回報，讓使用者分得出已推播、未推播與原因。
+   - 任何 `skipped` 都不影響 add 流程完成，不重試、不改用其他方式發送；漏掉的通知由
+     SessionStart hook 於該視窗下次 session 清理／新對話（Claude Code `/clear`）或
+     使用者手動執行 kunsu-inbox skill 兜底——寧漏發不誤發。沒有安裝 herdr、或 agent
+     的 sandbox 不允許呼叫 herdr（Codex 預設如此）時，結果行會是 `skipped`，屬預期。
    - 本步驟只發送訊息，不等待、不確認收方回應；接手與否、何時開工，仍由
      使用者在目標 session 明確指示——決策層零觸碰（ADR 002 Decision 5）。
 
@@ -408,42 +377,20 @@ add／done／release／reply（本地語境）四個子指令的尾端，依 ADR
      （`scan-replies.sh` 據此偵測新回覆），由軍師彙整後 commit 收斂。
 
 6. **回覆即推播**（僅 kunsu 語境——回覆落入軍師信箱時執行；本地語境跳過。
-   ADR 015 的對稱方向）：把回覆訊息推送到軍師的已開啟長駐 session，
+   ADR 015 的對稱方向、ADR 022）：把回覆訊息送進軍師已開啟的 session，
    使用者晃回軍師視窗即見通知。暫離回報（`status: partial`）同樣適用——
    正是它要傳遞的「已在 branch 實現」訊號。
 
-   1. **匹配軍師 session**：以跨 session 推播工具（列出 session／發送訊息，見
-      Agent 對應表）列出本機 session，先排除狀態為 offline 的列（清單未提供狀態
-      資訊時視同全部 online、不過濾；2026-10-03 定案，同 add 6-2），再對剩餘
-      online 候選做兩層匹配——
-      精確比對優先：session 名稱恰為 `<軍師目錄名>-kunsu`（如 `ebook-kunsu`，
-      kunsu session 命名慣例）或其後接 `.` 與任意後綴的 slot 變體（如
-      `ebook-kunsu.review`，`kc --slot` 產生）；啟發式 fallback：正規化（轉
-      小寫、去除非英數字元）後，session 名稱去掉尾端亂數後綴應與軍師目錄
-      basename 對應。**online 候選中唯一且明確才發送**，命中列連同其 `[ref]`
-      一併記下；找不到、多重命中（含同一慣例名的
-      多個 slot 變體並存）一律降級跳過（不重試），由軍師端 SessionStart hook
-      與 `scan-replies.sh` 掃描兜底。
-   2. **發送定型通知**（以跨 session 推播工具發送訊息；訊息自足自帶收方指令，
-      不改變「未 commit
-      即新回覆訊號」的既有掃描機制）：
+   ```bash
+   bash "<skill 目錄>/scripts/push-notify.sh" reply --kunsu "<軍師 repo 根目錄>" --role "<回覆方角色代碼>" --orig "<原交接檔名>" --file "<回覆檔名>" --status "<status>" [--verify "<verify>"]
+   ```
 
-      > 📬 kunsu 回覆通知（<角色代碼>）：<原交接檔名> 已回覆——
-      > <回覆檔名>（status: <status>{，verify: <verify>}）。本訊息為純告知：
-      > 請只向使用者回顯以上重點，勿開始查核、勿讀取回覆內文、勿執行 done
-      > 收尾；查核與收尾由使用者在該 session 明確指示（查看完整信箱：
-      > 執行 kunsu-inbox skill）。
-
-      發送一律以步驟 1 記下的命中列 `[ref]` 定址，不以裸名發送；清單未提供 ref
-      時才以裸名發送，被拒並要求以 `[ref]` 確認時只取與命中列相符的 ref 重送一次，
-      不得改取其他同名列的 ref，重送仍失敗即降級跳過並回報原因（理由與細節同
-      add 6-3）。
-   3. **回報推播結果**：於回報中註明已推播／未推播（未推播註明原因：
-      無對應 session／匹配不明確／工具不可用）。
-
-   - 跨 session 推播工具不可用（headless、舊版 CLI）→ 整步跳過並於
-     回報註明，不影響 reply 流程完成。Codex 無此工具，屬此情況；收方為 Codex
-     session 時無法命中屬預期。
+   - 軍師 repo 根目錄即回覆檔所在 repo 的根目錄（回覆檔位於其
+     `docs/handoffs/replies/`）。`--verify` 只在回覆帶 `verify:` 欄位時傳入。
+   - 腳本的定址、送出條件與結果行同 add 步驟 6：把結果行原樣放進回報；任何
+     `skipped` 都不影響 reply 流程完成，不重試、不改用其他方式發送，由軍師端
+     SessionStart hook、UserPromptSubmit hook 與 `scan-replies.sh` 掃描兜底。
+     這一步不改變「未 commit 即新回覆訊號」的既有掃描機制。
    - 本步驟只發送訊息，不等待、不確認收方回應；查核與 done 收尾仍由使用者
      於軍師 session 明確指示——決策層零觸碰（ADR 002 Decision 5）。
 

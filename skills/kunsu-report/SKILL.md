@@ -1,6 +1,6 @@
 ---
 name: kunsu-report
-version: 0.2.0
+version: 0.2.1
 description: |
   在子專案 session 向已登記的軍師（規劃協調中心）投遞「主動上報」：自動偵測子專案
   路徑，從全域反向註冊表 ~/.claude/kunsu-registry.json 取得本 repo 自身條目（限
@@ -32,13 +32,13 @@ allowed-tools:
 | 能力 | Claude Code | Codex |
 |------|-------------|-------|
 | 阻塞式確認（流程中需使用者當下裁決的提問） | AskUserQuestion 工具 | 預設無阻塞式工具（`request_user_input` 僅 plan mode；開啟 `[features] default_mode_request_user_input` 後可用即用）：印出定型指令與訊息並結束回合，下一回合收到使用者明確同意文字才執行 |
-| 跨 session 推播（向另一個長駐 session 發一次性通知） | ListAgents＋SendMessage 工具 | 無對應物：整步跳過，由 SessionStart hook 兜底 |
+| 跨 session 推播（向另一個長駐 session 發一次性通知） | 經 herdr 送出（handoff skill 的 `scripts/push-notify.sh`）；未安裝 herdr 時整步跳過，由 SessionStart hook 兜底 | 同 Claude Code；sandbox 不允許呼叫 herdr 時整步跳過，由 SessionStart hook 兜底 |
 | skill 目錄（本 skill 部署後所在目錄，用於定位 scripts/ 與 assets/） | `$CLAUDE_SKILL_DIR`（harness 注入；未定義時以本 SKILL.md 所在目錄推算），部署於 `~/.claude/skills/<name>/` | 無注入變數：以本 SKILL.md 所在目錄推算，部署於 `~/.agents/skills/<name>/` |
 | skill 呼叫形（使用者或指引點名某個 skill） | `/<name>` 斜線指令 | `$<name>` 顯式呼叫，或依 description 自動選用（斜線只保留給內建指令） |
 | hook 設定檔（機器層級，不進 repo） | `~/.claude/settings.json` 的 `hooks` | `~/.codex/hooks.json`（或 config.toml `[hooks]`）；改動後須於 TUI 重新信任 |
 | 子 agent（副官：派出新鮮 context 分擔查證與提取） | Agent 工具（subagent） | `spawn_agent`（custom agents 於 `~/.codex/agents/*.toml`） |
 
-未列於本表的 agent 一律採 Codex 欄行為：文字回合確認、不逕行執行；跨 session 推播整步跳過。
+未列於本表的 agent 一律採 Codex 欄行為：文字回合確認、不逕行執行；跨 session 推播無法呼叫 herdr 時整步跳過。
 
 ## 授權邊界
 

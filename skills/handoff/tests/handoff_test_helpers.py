@@ -36,3 +36,32 @@ def make_repo(path: Path) -> Path:
     git(path, "add", "CLAUDE.md")
     git(path, "commit", "-q", "-m", "init")
     return path
+
+
+FAKE_HERDR = '''#!/usr/bin/python3
+"""測試用的假 herdr：把每次呼叫的參數記進日誌，依環境變數回傳預設內容。"""
+import json, os, sys
+
+args = sys.argv[1:]
+with open(os.environ["FAKE_HERDR_LOG"], "a", encoding="utf-8") as fh:
+    fh.write(json.dumps(args, ensure_ascii=False) + "\\n")
+if args[:2] == ["agent", "list"]:
+    rc = int(os.environ.get("FAKE_HERDR_LIST_RC", "0"))
+    if rc:
+        sys.stderr.write("Error: Os { code: 1, kind: PermissionDenied }\\n")
+        sys.exit(rc)
+    sys.stdout.write(open(os.environ["FAKE_HERDR_LIST"], encoding="utf-8").read())
+elif args[:2] == ["agent", "read"]:
+    sys.stdout.buffer.write(open(os.environ["FAKE_HERDR_SCREEN"], "rb").read())
+elif args[:2] == ["agent", "prompt"]:
+    sys.exit(int(os.environ.get("FAKE_HERDR_PROMPT_RC", "0")))
+'''
+
+
+def install_fake_herdr(bin_dir: Path) -> Path:
+    """在 bin_dir 放一支可執行的假 herdr，回傳其路徑。"""
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    path = bin_dir / "herdr"
+    path.write_text(FAKE_HERDR, encoding="utf-8")
+    path.chmod(0o755)
+    return path

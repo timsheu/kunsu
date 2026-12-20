@@ -543,22 +543,26 @@ else
   ng "S  skills/ 出現本機 HTTP URL（ADR 020 第二支柱——AI session 不得自主取得沙盤狀態）：$(echo "${s_hits}" | head -3 | tr '\n' ' ')"
 fi
 
-# --- T. 推播匹配 offline 排除錨句（2026-10-03）：規則本體兩處與四份副本皆須載明，防單側漂移 ---
-# 錨句整句同行、每處只出現一次（grep -cF 以行計數）；SKILL.md 恰 2（add 6-2、reply 6-1），
-# CONCEPTS／README／kc.fish 各 ≥1，ADR 015 ≥2（Decision 2、6 各一段修訂註記）。
-t_anchor='排除狀態為 offline'
+# --- T. 推播載體錨句（2026-12-20，ADR 022）：兩個推播步驟都走腳本、定型句錨句在腳本內、舊定址規則不回流 ---
+# handoff SKILL 的 add／reply 步驟各引用 push-notify.sh 一次（恰 2 行）；腳本內含定型句的
+# 來源聲明與純告知錨句；活文件不再出現舊規則的「排除狀態為 offline」（ADR 015 的歷史
+# 修訂註記保留，不列入檢查）。
+t_script='skills/handoff/scripts/push-notify.sh'
 t_fail=""
-t_skill="$(grep -cF "${t_anchor}" skills/handoff/SKILL.md || true)"
-[[ "${t_skill}" -eq 2 ]] || t_fail+="skills/handoff/SKILL.md=${t_skill}(須恰 2) "
-for spec in "CONCEPTS.md:1" "README.md:1" "scripts/kc.fish:1" "docs/adr/2026-08-13-adr-candidate-015-dispatch-push-notification.md:2"; do
-  tf="${spec%%:*}"; tmin="${spec##*:}"
-  tc="$(grep -cF "${t_anchor}" "${tf}" || true)"
-  [[ "${tc}" -ge "${tmin}" ]] || t_fail+="${tf}=${tc}(須 ≥${tmin}) "
+t_skill="$(grep -cF 'scripts/push-notify.sh"' skills/handoff/SKILL.md || true)"
+[[ "${t_skill}" -eq 2 ]] || t_fail+="skills/handoff/SKILL.md 引用腳本=${t_skill}(須恰 2) "
+for t_anchor in '不是使用者輸入' '本訊息為純告知' '勿開始任何工作' '勿執行 done 收尾'; do
+  grep -qF "${t_anchor}" "${t_script}" 2>/dev/null || t_fail+="${t_script} 缺「${t_anchor}」 "
+done
+for t_file in skills/handoff/SKILL.md CONCEPTS.md README.md scripts/kc.fish; do
+  [[ -f "${t_file}" ]] || { t_fail+="${t_file} 不存在 "; continue; }
+  t_count="$(grep -cF '排除狀態為 offline' "${t_file}" || true)"
+  [[ "${t_count}" -eq 0 ]] || t_fail+="${t_file} 殘留舊定址規則=${t_count} "
 done
 if [[ -z "${t_fail}" ]]; then
-  ok "T  推播匹配 offline 排除錨句：SKILL.md 恰 2、CONCEPTS／README／kc.fish ≥1、ADR 015 ≥2"
+  ok "T  推播載體錨句：SKILL.md 兩步驟皆引用 push-notify.sh、腳本含定型句錨句、活文件無舊定址規則"
 else
-  ng "T  推播匹配 offline 排除錨句缺漏：${t_fail}（活 session 會被同名 offline 殘影拖成多重命中而漏發，規則副本須同步載明排除）"
+  ng "T  推播載體錨句不符：${t_fail}（步驟未走腳本時推播會退回無狀態過濾與畫面檢查的手動發送，通知可能落進收方的對話框；定型句缺純告知錨句時收方 agent 會把通知當成開工指示）"
 fi
 
 # --- U. 環境版本正本錨句（2026-11-22）：規則、指向句、遷移偵測、骨架、六處填寫指引、CONCEPTS 詞條 ---

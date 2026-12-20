@@ -18,20 +18,20 @@ docs/
   README.md            → 文件中心主索引
   brainstorms/         → 需求（種子：2026-07-06 需求彙整）
   plans/               → 實作計畫（/ce-plan 產出）
-  adr/                 → ADR（001–021 全數 accepted）
+  adr/                 → ADR（001–022 accepted）
   solutions/           → 可重用學習與解法（/ce-compound 產出，YAML frontmatter 依 module/tags/problem_type 可搜尋）
   playbooks/           → 操作教學（端到端工作流程、軍師沙盤導覽；手工維護，自 README 拆出的教學唯一落點）
   history/             → 開發日誌（已完成條目自 CLAUDE.md 遷出，新條目追加於此）
 skills/                → skill 原始碼
-  handoff/             → 通用交接原語（v0.25.0，見 ADR 003）
+  handoff/             → 通用交接原語（v0.26.0，見 ADR 003）
     SKILL.md           → add／reply／list／done／release 子指令（add 含引用檔名權威慣例、斷言層級紀律與更正交接子節（corrected_by 補記）；done 回報含斷言自查兩態附句；reply 含 kunsu 語境分支、verify 驗收方式選填欄位、逐項回答附證據指引、矛盾回報指引與暫離回報最小 partial 回覆；done 含收尾口語觸發、發起方守門、歸檔前逐項驗收查核、沉澱訊號查核、反向路由查核與來源 todo 查核一併收尾（todo 收尾含殘項清點）；done 步驟 5–7 歸檔執行腳本化（archive-handoff.sh）；add 產檔查重（時間窗清單＋tshehtu 關鍵詞層，advisory）、done 步驟 3 以 `--precheck` 印候選、步驟 4 以 archive-todo.sh 執行；add／done／本地 reply 尾端確認 commit——宣告範圍契約：帶兩形 pathspec、`&&` 串接與排序規則，ADR 018；done 傳入零份或多份＝批次收件——逐份驗收、每份三去向（收尾歸檔／停放待上線／留在信箱）、混合去向一次確認多個 commit；release 子指令上線後批次歸檔或退回待確認；本體 status 值域四值 open／in-progress／awaiting-release／done；回覆指引——只等上線決定回 submitted 並標 `verify: needs-deploy`、partial 只用於工作尚未完成，ADR 021）
-    scripts/           → new-handoff.sh（產檔＋查重＋第 6 參數 `depends_on` 依賴宣告——flow 形置 tags 後、stderr 印宣告筆數或未宣告提醒；本地時間窗清單＋tshehtu zoekt 關鍵詞層，stderr advisory、降級與零命中顯式；第 7 參數 `series` 線別——YAML 敏感字元寫檔前拒收、frontmatter 純量欄，產檔後 stderr 印同線本體計數與線總表訊號：有總表印路徑、同線 ≥3 份無總表印可貼上的骨架、多檔標 ⚠、讀檔錯誤顯式略過）、new-handoff-reply.sh、archive-handoff.sh（done 歸檔執行：status Edit→成對 git mv→僅具體路徑暫存，掃 index 聚合 todo 三形進訊息與 pathspec、尾端印引用偵測，印出帶兩形 pathspec 的待確認 commit 指令、不 commit；`--precheck` 印來源 todo 雙向比對候選；`--park` 停放待上線／`--unpark` 退回待確認為頂層原地修改，混合去向時 stdout 仍一行、多個 commit 以 `&&` 串接，訊息 `docs: 停放待上線`／`docs: 退回待確認`／`docs: 歸檔交接`）；new-handoff-reply.sh 每次產檔在 stderr 印一行上線指引
-    tests/             → pytest，archive-handoff.sh 的停放、退回、歸檔與混合去向實跑測試（暫存 git repo、bash 3.2 相容、統計檔隔離）
-  todo/                → CE 副作用 TODO 清單管理原語（v0.4.0，見 ADR 013）
+    scripts/           → new-handoff.sh（產檔＋查重＋第 6 參數 `depends_on` 依賴宣告——flow 形置 tags 後、stderr 印宣告筆數或未宣告提醒；本地時間窗清單＋tshehtu zoekt 關鍵詞層，stderr advisory、降級與零命中顯式；第 7 參數 `series` 線別——YAML 敏感字元寫檔前拒收、frontmatter 純量欄，產檔後 stderr 印同線本體計數與線總表訊號：有總表印路徑、同線 ≥3 份無總表印可貼上的骨架、多檔標 ⚠、讀檔錯誤顯式略過）、new-handoff-reply.sh、archive-handoff.sh（done 歸檔執行：status Edit→成對 git mv→僅具體路徑暫存，掃 index 聚合 todo 三形進訊息與 pathspec、尾端印引用偵測，印出帶兩形 pathspec 的待確認 commit 指令、不 commit；`--precheck` 印來源 todo 雙向比對候選；`--park` 停放待上線／`--unpark` 退回待確認為頂層原地修改，混合去向時 stdout 仍一行、多個 commit 以 `&&` 串接，訊息 `docs: 停放待上線`／`docs: 退回待確認`／`docs: 歸檔交接`）；new-handoff-reply.sh 每次產檔在 stderr 印一行上線指引；push-notify.sh（派發即推播／回覆即推播的執行腳本，ADR 022：經 herdr 送出定型通知——收方 pane 工作目錄完全相等比對且恰好一個、狀態為 idle 或 done、畫面看得到空輸入列且無選單確認字樣才送；檔名與角色代碼含控制字元即整次跳過；stdout 恰一行 `PUSH: sent <pane>`／`PUSH: skipped <原因>`、除用法錯誤外一律 exit 0）
+    tests/             → pytest，archive-handoff.sh 的停放、退回、歸檔與混合去向實跑測試（暫存 git repo、bash 3.2 相容、統計檔隔離）；push-notify.sh 以假 herdr 與暫存註冊表實跑，畫面夾具（`fixtures/push-notify/`）擷取自真實 Claude Code 與 Codex pane
+  todo/                → CE 副作用 TODO 清單管理原語（v0.4.1，見 ADR 013）
     SKILL.md           → add／list／done／rm 子指令，管理 docs/todos/ 一檔一項技術債（done 含殘項清點；done／rm 歸檔經 archive-todo.sh 腳本化，印待確認 commit 指令、不主動 commit）
     scripts/           → new-todo.sh、archive-todo.sh（todo 歸檔執行：status Edit＋依據回填→untracked 前置 add→git mv→add 目的地；`--done`／`--rm` 單一終態、`--from-handoff` 抑制指令輸出交由 archive-handoff.sh 聚合）
   kunsu-init/          → 軍師 scaffolding
-    SKILL.md           → 訪談→查證→產檔→vault→git→註冊表主流程＋add-project（申請審核制；②-c 環境版本規則遷移偵測——錨句偵測、唯讀列出環境限制段含版本號的行、不覆寫既有環境版本正本）＋remove-project（整筆移除）＋sync-rules（既有軍師補範本規則，執行同一段 ②-c，ADR 006 Decision 5 修訂註記）子指令（v0.11.1）
+    SKILL.md           → 訪談→查證→產檔→vault→git→註冊表主流程＋add-project（申請審核制；②-c 環境版本規則遷移偵測——錨句偵測、唯讀列出環境限制段含版本號的行、不覆寫既有環境版本正本）＋remove-project（整筆移除）＋sync-rules（既有軍師補範本規則，執行同一段 ②-c，ADR 006 Decision 5 修訂註記）子指令（v0.11.2）
     scripts/registry-merge.sh → 註冊表 read-merge-write（python3）
     scripts/registry-remove.sh → 註冊表 read-remove-write，獨立 exit code 區分冪等略過與成功移除（python3）
     assets/templates/  → 軍師範本（CLAUDE.md／CONCEPTS.md／README／HOME dataview 區塊＋PLACEHOLDERS.md；工作流程第 3 步為條件式線總表——單／兩份交接不立 plan、同線 ≥3 份才由軍師自寫 `docs/plans/` 輕量總表、frontmatter `series` 與交接對齊；「Context 成本紀律」段——蒐集預設派副官、主線程輸出上限、一線一 session、brief 寫法配合委派路由器；工作流程第 1 步問「目標背後的目標」與同類問題第二次出現時提一次收口選項、第 5 步驗收標準優先指名外部裁判＋選附「拉高檢核」四問；副官慣例「環境版本以正本為起點」——引用執行中版本先讀環境版本正本、條件式自建、引用措辭帶查證日與來源層級、環境限制段只留上限；kunsu-env-versions.md 為環境版本正本骨架，只部署、不在 scaffold 時複製）
@@ -49,7 +49,7 @@ skills/                → skill 原始碼
     scripts/prompt_inbox_hook.py → UserPromptSubmit hook：軍師 repo 每句提問掃三信箱未 commit 新件，一行注入（首次列名、之後計數、輪替每份恰點名一次；自跑 git status 不呼叫 scan 腳本；狀態共用 kunsu-hook-state.json 的 prompt_inbox 鍵、差集自清；斜線指令與非軍師 repo 快退不啟動 git；fail-open，ADR 014 修訂註記）
     tests/             → pytest，session hook、UserPromptSubmit hook、git guard、handoff-graph CLI 與 uv 自救入口測試
   kunsu-apply/         → 子專案端投遞申請加入
-    SKILL.md           → 自動偵測＋registry 選軍師＋守門與冪等預檢（v0.2.1；環境限制只填上限與理由，精確版本歸環境版本正本）
+    SKILL.md           → 自動偵測＋registry 選軍師＋守門與冪等預檢（v0.2.2；環境限制只填上限與理由，精確版本歸環境版本正本）
     scripts/new-application.sh → 申請檔產檔（frontmatter＋防撞）
   kunsu-report/        → 子專案端投遞主動上報
     SKILL.md           → 僅服務已登記 repo＋信箱守門＋反向重導（是否其實是回覆）
@@ -76,7 +76,7 @@ install.sh             → 部署至 ~/.claude/skills/ 與 ~/.agents/skills/（C
 | [docs/README.md](docs/README.md) | 文件中心主索引 |
 | [docs/playbooks/end-to-end-workflow.md](docs/playbooks/end-to-end-workflow.md) | 操作教學：端到端工作流程（README 只留門面摘要） |
 | [docs/playbooks/dashboard.md](docs/playbooks/dashboard.md) | 操作教學：軍師沙盤安裝與頁面導覽 |
-| [docs/adr/](docs/adr/) | ADR 001–021；status 以各檔 frontmatter 為準（現全數 accepted） |
+| [docs/adr/](docs/adr/) | ADR 001–022；status 以各檔 frontmatter 為準（現全數 accepted） |
 
 ## 開發狀態
 
@@ -87,7 +87,7 @@ install.sh             → 部署至 ~/.claude/skills/ 與 ~/.agents/skills/（C
 ### 尚未實作／後續評估
 - ADR 008 open questions 留待用量評估——歸檔 `status` 值域升級（現為單一 `archived`）、「軍師已讀」輕量標記、上報量成長後的整理慣例。
 - applications 的 HOME dataview 補齊、add-project reports 遷移不含 HOME dataview 附加（已知落差，見實作計畫 Scope Boundaries）。
-- busy session 收訊排隊時機（派發即推播推斷二）留待實際使用觀察。
+- 推播畫面檢查的觀察項（2026-12-20，ADR 022）：`push-notify.sh` 以畫面底部的輸入列樣式判斷可否送出，樣式取自 Claude Code 2.1.353 與 Codex 0.179.0 的實測畫面。agent 改版使樣式比對不到時，後果是推播一律以 `no-input-row` 跳過。觀察方式——派發回報中連續出現 `PUSH: skipped no-input-row` 而收方其實閒置，即代表樣式已變，須重新擷取畫面夾具並更新腳本的比對規則。原「busy session 收訊排隊時機」觀察項已由 2026-12-20 實測回答（Claude Code 排隊、Codex 插入當前回合），現行規則為工作中一律不送。
 - `/handoff` 升版全面改查註冊表（reply 的 kunsu 語境分支已於 v0.3.0 實作查表定位軍師；其餘子指令未查表，維持獨立延後決策，ADR 002 Decision 6）。
 - 角色改名的追溯修復工具化（ADR 002 Deferred／[ADR 007](docs/adr/2026-07-08-adr-candidate-007-role-code-description-separation.md) Open Questions；代碼穩定＋Decision 7 唯一性可減少非必要改名，但自動批次修復仍缺，現行為 add-project 警告掃描）。
 - add-project 內建「整句 `roles` → 代碼」自動遷移偵測（ADR 007 Open Questions；本次已手動遷 ivm 三筆＋ebook-store-nginx，工具內建供其他既有軍師升級待評估）。
