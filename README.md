@@ -27,7 +27,7 @@
 | SessionStart hook | session 啟動（含 `/clear`）自動攤開 kunsu 信箱摘要；handoff skill 升版後另提示一行「handoff skill 已更新至 vX」使長駐 session 得知指引有變；軍師端另列「待上線 N 份」一行。未登記 repo 靜默、fail-open 不阻斷 session（隨 kunsu-inbox skill 部署，於各 agent 的 hook 設定檔掛載後生效，見 [ADR 014](docs/adr/2026-08-13-adr-candidate-014-sessionstart-hook-activation.md)） |
 | UserPromptSubmit hook | 在軍師 repo 內，使用者每送出一句提問就掃描三信箱的未 commit 新件，以一行注入 context：新件首次出現時列出檔名，之後只報份數並輪替點名；斜線指令與非軍師 repo 直接略過、fail-open 不阻擋提問。補的是「派發之後、動手之前」這個時點的抵達訊號——回覆方未走 handoff skill 而直接落檔時，回覆即推播不會觸發，SessionStart hook 也只在 session 啟動時執行（隨 kunsu-inbox skill 部署，見 ADR 014 修訂註記） |
 | PreToolUse git add 守門 | 在軍師 repo 內攔下 `git add -A`／`--all`、`.`／`:/` 與涵蓋信箱路徑的整目錄 add，deny 訊息內嵌逐檔列名與歸檔腳本的正確做法；`KUNSU_ADD_GUARD_OFF=1` 前綴單次放行、deny 事件記入掃描統計。這是 kunsu 唯一的行為強制點，判準四要件：機械可判、規則已明文、可逆、零能力限縮（[ADR 017](docs/adr/2026-08-29-adr-candidate-017-pretooluse-git-add-guard.md)） |
-| `kc` 啟動函式 | fish 函式：依註冊表以 kunsu session 命名慣例自動 `claude -n` 啟動，使推播匹配走精確比對；`--slot <後綴>` 區分同資料夾多 session（`scripts/kc.fish`；Claude Code 限定，Codex 無 session 命名與推播、不需此函式） |
+| `kc` 啟動函式 | fish 函式：依註冊表以 kunsu session 命名慣例自動 `claude -n` 啟動，讓各視窗有一致的標籤；`--slot <後綴>` 區分同資料夾多 session，供 `/park`／`/unpark` 各持一份停車格（`scripts/kc.fish`；Claude Code 限定。推播定址不依賴 session 名稱） |
 
 核心設計（詳見 `docs/adr/`）：
 
@@ -35,7 +35,7 @@
 - **絕不注入子專案**：子 repo 完全不知道軍師存在；所有機器路徑的常設登記只存在於軍師 CLAUDE.md 的關聯專案表與全域註冊表 `~/.claude/kunsu-registry.json` 兩處。
 - **例外授權三信箱**：子專案 session 對軍師 repo 的寫入僅限三個信箱各新增新檔案：回覆信箱（`docs/handoffs/replies/`）、申請信箱（`docs/applications/`）與上報信箱（`docs/reports/`）；tripwire 核對守住這條邊界。
 - **上報是情報，不是委派**：kunsu-report skill 讓子專案主動告知軍師，但不設回覆義務，與 handoff／reply 的雙向協作明確區分。
-- **傳令自動化、審核閘門不動**：kunsu-inbox skill、SessionStart hook 與雙向推播一律只告知不開工；推播為派發／回覆事件當下的一次性訊息，非輪詢、非常駐服務；方案核准與驗收照舊由使用者把關（ADR 014、015）。
+- **傳令自動化、審核閘門不動**：kunsu-inbox skill、SessionStart hook 與雙向推播一律只告知不開工；推播為派發／回覆事件當下的一次性訊息，非輪詢、非常駐服務；方案核准與驗收照舊由使用者把關（ADR 014、015、022）。
 - **內文不可變、生命週期 metadata 可維護**：交接本體是定案快照、內文永不回頭修改；frontmatter 生命週期欄位（`status`、`corrected_by`）由發起方維護——勘誤以更正交接傳遞、原本體留指標可尋，引用以檔名為權威識別、歸檔造成的路徑失效不構成錯誤（[ADR 016](docs/adr/2026-08-14-adr-candidate-016-lifecycle-metadata-boundary.md)，2026-12-16 審定 accepted；本體 `status` 新增待上線值見 [ADR 021](docs/adr/2026-12-16-adr-candidate-021-handoff-awaiting-release-status.md)）。
 - **帶理由的規範，不做枷鎖**：查核與紀律以帶理由的指引掛在 session 必經路徑，不強制儀式；軍師可派副官（subagent）分擔原始碼查證與大量彙整的原文提取（原文回傳、判斷不外包），為能力提示非義務。手動執行等效步驟不豁免查核——範本指路牌、腳本 stderr 指路行與 hook 版號提示三路確保指引送達手動執行者。
 - **會飄移的紀律改用計算載體**：live 軍師的事故調查證實文件層規範只在 skill 被呼叫時生效、熟練 session 手動繞道時靜默失效，而產檔腳本在手動路徑上從未失效。因此容易出錯的 git 編排交給腳本計算：三支歸檔腳本印出帶兩形 pathspec 的定型 commit 指令、不自動 commit，確認 commit 的契約自「提交 index」改為「提交宣告範圍」（[ADR 018](docs/adr/2026-08-31-adr-candidate-018-commit-declared-scope-contract.md)）；唯一跨過「提醒→阻止」線的是 git add 守門（[ADR 017](docs/adr/2026-08-29-adr-candidate-017-pretooluse-git-add-guard.md)），並以掃描統計累積資料決定是否再擴。
@@ -68,7 +68,7 @@ cd kunsu
 ## 快速開始
 
 1. **建立軍師**：在任意工作目錄對 agent 說「幫我建一個軍師」（或執行 kunsu-init skill：Claude Code `/kunsu-init`、Codex `$kunsu-init`），訪談時給齊軍師名稱、目標路徑與子專案清單，當下即完成登記。
-2. **發交接**：軍師 session 規劃拍板後以 handoff skill 對各相關子專案產交接——Claude Code 派發完成當下自動推播通知目標子專案的長駐 session（Codex 無跨 session 推播，整步跳過）；子專案 session 也可開新對話（Claude Code `/clear`，hook 攤開信箱）或執行 kunsu-inbox skill 看到待接手清單。完成後口語「回覆軍師」回報（可標注 `verify:` 驗收方式），回覆投遞當下同樣自動推播通知軍師 session（Claude Code 側）。
+2. **發交接**：軍師 session 規劃拍板後以 handoff skill 對各相關子專案產交接——派發完成當下經 herdr 推播通知目標子專案已開啟的 session（未使用 herdr 時整步跳過）；子專案 session 也可開新對話（Claude Code `/clear`，hook 攤開信箱）或執行 kunsu-inbox skill 看到待接手清單。完成後口語「回覆軍師」回報（可標注 `verify:` 驗收方式），回覆投遞當下同樣推播通知軍師 session。
 3. **收件與收尾**：軍師 session 收到回覆通知（或開新對話由 hook 攤開信箱、執行 kunsu-inbox skill）後，彙整確認並以 handoff skill 的 done 子指令逐項驗收、歸檔收尾（多份回覆同時抵達時一次批次收件；staging 驗收通過、只等上線決定者停放待上線，上線後以 release 子指令歸檔）；子專案回覆只等上線決定時標 `submitted` 並加 `verify: needs-deploy`，`partial` 只用於工作尚未完成；確認 commit 在 Claude Code 走阻塞式提問、在 Codex 走「印出定型指令後結束回合、下一回合同意才執行」。
 
 完整教學（前提、申請審核與移除、主動上報、暫離回報、批次收件與待上線、技術債管理、tripwire 說明）見 **[docs/playbooks/end-to-end-workflow.md](docs/playbooks/end-to-end-workflow.md)**。
@@ -90,8 +90,8 @@ cd kunsu
 
 - **SessionStart hook**：session 啟動（含 `/clear`）時以確定性腳本掃描信箱、把摘要注入開場 context——長駐視窗按 `/clear` 即攤開待接手清單。掃描不呼叫模型、未登記 repo 靜默、fail-open 絕不阻斷 session 啟動。Claude Code 與 Codex 皆可掛載（Codex 掛於 `~/.codex/hooks.json`、須於 TUI 信任）。
 - **UserPromptSubmit hook**：軍師 repo 內每一句提問觸發一次確定性掃描，三信箱有未 commit 新件時以一行告知（檔名首次出現才列名，之後只報份數），三信箱皆無新件則零輸出。它涵蓋 session 進行中的時段——SessionStart hook 只在啟動時執行，推播則依賴對方經 handoff skill 投遞；回覆方直接寫檔而未觸發推播時，軍師仍會在下一句提問時看到新件。
-- **派發即推播／回覆即推播**：軍師派發完成、子專案回覆投遞（含暫離回報）的當下，向對方的已開啟長駐 session 發送一次性告知訊息——事件驅動、零輪詢、零常駐服務，訊息自帶「僅回顯、勿開工」收方指令，子專案 repo 零注入。Claude Code 限定：Codex 沒有跨 session 傳訊的對應物，這一步整個跳過，由 SessionStart hook 與掃描兜底。
-- **session 命名慣例**：子專案 `<軍師目錄名>-<角色代碼>`（如 `ebook-android`）、軍師 `<軍師目錄名>-kunsu`，以及兩者再接上 `.` 與後綴的 slot 變體（如 `ebook-android.auth`，`kc --slot` 產生）——以 Claude Code 的 `/rename` 一次設定（持久化）或以 `kc` 啟動函式自動帶入，使推播匹配走精確比對；無慣例名時退回名稱啟發式；匹配前先排除狀態為 offline 的 session（已關閉 session 留下的殘影），online 候選中兩層皆唯一命中才發送、以命中列的 `[ref]` 定址、寧漏發不誤發（同一慣例名的多個 online slot 變體並存即多重命中、一律降級），未推播由 hook 與掃描兜底。
+- **派發即推播／回覆即推播**：軍師派發完成、子專案回覆投遞（含暫離回報）的當下，向對方已開啟的 session 發送一次性告知訊息——事件驅動、零輪詢、零常駐服務，訊息自帶「僅回顯、勿開工」收方指令，子專案 repo 零注入。通知由 `push-notify.sh` 經 herdr（終端 workspace 管理器）送進收方 agent 的 pane，收方是 Claude Code 或 Codex 都走同一條路徑。定址看收方 pane 的工作目錄：派發方向對照註冊表登記的子專案路徑，回覆方向對照軍師 repo 路徑，恰好一個 agent 開在該目錄才發送。收方正在等待輸入、畫面看得到空輸入列才發送；工作中、等待核准、停在對話框、輸入列有草稿都跳過，寧漏發不誤發，漏掉的由 hook 與掃描兜底。herdr 是推播的選用前提：沒有安裝 herdr 時這一步整個跳過，其餘功能照常。Codex 在預設 sandbox 內無法呼叫 herdr，由 Codex 發出的推播（通常是回覆方向）會跳過。
+- **session 命名慣例**：子專案 `<軍師目錄名>-<角色代碼>`（如 `ebook-android`）、軍師 `<軍師目錄名>-kunsu`，以及兩者再接上 `.` 與後綴的 slot 變體（如 `ebook-android.auth`，`kc --slot` 產生）——以 Claude Code 的 `/rename` 設定（持久化）或以 `kc` 啟動函式自動帶入。命名只作為視窗標籤與 `/park`／`/unpark` 的停車格名稱，推播定址不依賴它。
 
 四者皆屬知悉層：接手、開工、查核、done 收尾的決策閘門一律留在使用者手上。
 
@@ -103,7 +103,7 @@ cd kunsu
 |------|-------------|-------|
 | skill 呼叫形 | `/<name>` 斜線指令 | `$<name>` 顯式呼叫，或依 description 自動選用 |
 | 阻塞式確認（確認 commit 等） | AskUserQuestion 提問後執行 | 預設無阻塞式工具：印出定型指令與狀態宣告後結束回合，下一回合收到明確同意文字才執行；同意只對緊接的下一回合有效。於 `~/.codex/config.toml` 的 `[features]` 開啟 `default_mode_request_user_input` 後，Codex 有阻塞式提問工具可用，確認 commit 即改走當回合提問（設定片段見 `skills/kunsu-inbox/SKILL.md`「Codex config 設定」節） |
-| 跨 session 推播 | ListAgents＋SendMessage | 無對應物，整步跳過 |
+| 跨 session 推播 | 經 herdr 送出（`push-notify.sh`）；未安裝 herdr 時整步跳過 | 同 Claude Code；sandbox 不允許呼叫 herdr 時整步跳過 |
 | hook 設定檔 | `~/.claude/settings.json` | `~/.codex/hooks.json`，改動後須於 TUI 重新信任 |
 | 子 agent（副官） | Agent 工具 | `spawn_agent` |
 

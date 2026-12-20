@@ -7,7 +7,7 @@
 ## 前提
 
 - Claude Code 與 Codex CLI 皆可，軍師端與子專案端可由任一 agent 擔任（同一份原始碼雙部署，ADR 019 已於 2026-10-03 審定為 accepted；Codex 側的機器層級設定與已知邊界見 README「多 agent 支援」）。
-- 本文以 skill 名指稱各指令，不綁定任一 agent 的呼叫形：Claude Code 以 `/<name>` 呼叫、Codex 以 `$<name>` 呼叫或依 description 自動選用；阻塞式確認（確認 commit 等）在 Claude Code 為提問工具、在 Codex 為印出定型指令後結束回合、下一回合同意才執行；跨 session 推播為 Claude Code 限定，Codex 側由 SessionStart hook 兜底。完整對應見各 SKILL.md 首節「Agent 對應表」與 README「多 agent 支援」。
+- 本文以 skill 名指稱各指令，不綁定任一 agent 的呼叫形：Claude Code 以 `/<name>` 呼叫、Codex 以 `$<name>` 呼叫或依 description 自動選用；阻塞式確認（確認 commit 等）在 Claude Code 為提問工具、在 Codex 為印出定型指令後結束回合、下一回合同意才執行；跨 session 推播經 herdr 送出，兩種 agent 的收方都收得到；未使用 herdr、或 Codex 在 sandbox 內無法呼叫 herdr 時跳過，由 SessionStart hook 兜底。完整對應見各 SKILL.md 首節「Agent 對應表」與 README「多 agent 支援」。
 - 預設搭配 every.to 出品的 Compound Engineering（CE）plugin 與 Obsidian 使用：需求成形後落 `docs/brainstorms/`（使用者發起 `/ce-brainstorm` 時由其產出，否則軍師自寫）；規劃採條件式線總表——單份或兩份交接可解的需求不立 plan，同一工作線預計拆三份以上交接時，才由軍師在 `docs/plans/` 自寫輕量的線總表，`/ce-plan` 仍可由使用者主動發起用於深規劃。文件以 Obsidian vault（Dataview）瀏覽。
 - 安裝方式見 [README「安裝」一節](../../README.md#安裝)。
 
@@ -35,7 +35,7 @@
 4. 軍師用 handoff skill 對每個有關聯的子專案各產生一份交接文件。兩個選填宣告會影響後續的狀態顯示：
    - **`depends_on`**（上游依賴）：這份交接須等其他交接完成才能開工時，宣告被依賴交接的完整檔名；沙盤、kunsu-inbox skill 與 SessionStart hook 據此推導「可開工」或「等依賴」。
    - **`series`**（線別）：同一工作線的交接填同一個線別名。同線第三份起若還沒有線總表，產檔腳本會印出可貼上的骨架提醒；已有線總表則印出路徑，提醒更新份次狀態。
-5. 文件產生完成後會問一次「是否 commit」，記得答應——交接檔未 commit 的話，軍師下次 kunsu-inbox skill 會產生 tripwire 誤報。Claude Code 派發完成當下會自動推播通知目標子專案已開啟的長駐 session（Codex 沒有跨 session 推播，這一步整個跳過）。
+5. 文件產生完成後會問一次「是否 commit」，記得答應——交接檔未 commit 的話，軍師下次 kunsu-inbox skill 會產生 tripwire 誤報。派發完成當下會經 herdr 推播通知目標子專案已開啟的 session，回報中會有一行 `PUSH: sent …` 或 `PUSH: skipped <原因>`（沒有使用 herdr 時這一步整個跳過）。
 
 > **tripwire** 是絆馬索：一個避免流程出錯的核對提示，觸發時讓 agent 與使用者知道目前有意外狀況需要人工處理排除。
 
@@ -43,13 +43,13 @@
 
 自己到子專案打開新 session，口語要求查看信箱、或直接執行 kunsu-inbox skill，agent 會列出「未接手」「部分完成」「已回覆待確認」的交接清單與檔案路徑。inbox 的設計是「只告知不開工」——接著讀規格、開工由使用者下令。
 
-已掛載 SessionStart hook 時不必手動查：session 啟動（含 Claude Code 的 `/clear`）當下，信箱摘要會自動注入對話；子專案 session 若在軍師派發時已開著，Claude Code 還會收到派發即推播的一次性告知。推播要精準送達，session 名稱須符合命名慣例（子專案 `<軍師目錄名>-<角色代碼>`、軍師 `<軍師目錄名>-kunsu`）——以 `kc` 啟動函式取代 `claude` 啟動即自動帶入，同一資料夾開多個 session 時用 `kc --slot <後綴>` 區分。hook 與 `kc` 的安裝方式見 [README「安裝」一節](../../README.md#安裝)。
+已掛載 SessionStart hook 時不必手動查：session 啟動（含 Claude Code 的 `/clear`）當下，信箱摘要會自動注入對話；子專案 session 若在軍師派發時已開著，還會收到派發即推播的一次性告知。推播要送達有三個條件：session 開在 herdr 的 pane 內、從登記的子專案目錄啟動、該目錄只開著一個 agent；收方正在工作或停在對話框時不送，由 hook 兜底。`kc` 啟動函式帶入的 session 名稱只是視窗標籤，不影響推播。hook 與 `kc` 的安裝方式見 [README「安裝」一節](../../README.md#安裝)。
 
 ## 六、回覆與收尾
 
 1. **回覆**：子專案完成（或部分完成、卡關）後，口語「回覆軍師」或 handoff skill 的 reply 子指令建立回覆檔，逐項回答並附可查核證據；可用選填欄位 `verify:` 標注驗收方式（`needs-deploy` 需上線測試／`testable-now` 馬上可測／`needs-device` 需實機測試，或自由字串），沙盤會顯示成對應標籤。回覆刻意不 commit——未 commit 正是軍師端的「新回覆」訊號。
 2. **暫離回報**：交接做到一半要臨時切去別的需求時，說「交接工作先暫停」「先放到 branch，之後再回來」等，會投遞一份最小 partial 回覆（branch 名、一句現況、回來意向），讓軍師沙盤顯示「部分完成」而不是誤判「未接手」；回歸完成後照常投遞 `submitted` 完成回覆。
-3. **軍師收件**：回到軍師 session 執行 kunsu-inbox skill 看到新回覆，下令彙整。已掛載 hook 時不必手動查——SessionStart hook 在 session 啟動時注入信箱摘要；UserPromptSubmit hook 在軍師 session 進行中、你每送出一句提問時掃描三信箱，有未 commit 新件就以一行告知；子專案經 handoff skill 投遞回覆時，Claude Code 另有回覆即推播。
+3. **軍師收件**：回到軍師 session 執行 kunsu-inbox skill 看到新回覆，下令彙整。已掛載 hook 時不必手動查——SessionStart hook 在 session 啟動時注入信箱摘要；UserPromptSubmit hook 在軍師 session 進行中、你每送出一句提問時掃描三信箱，有未 commit 新件就以一行告知；子專案經 handoff skill 投遞回覆時另有回覆即推播（子專案跑 Codex 時，預設 sandbox 無法呼叫 herdr，這一步會跳過）。
 4. **done 收尾**：確認完成後以 handoff skill 的 done 子指令歸檔——done 會先把原交接的問題清單、期望交付與 `verify:` 驗收方式逐項對照最新回覆，缺口顯式列出後由你決定收尾或暫緩；接著掃描本 repo `docs/todos/` 頂層，若這份交接源自某筆 todo（以檔名雙向比對），經確認後把該 todo 一併標記已解決並歸檔，避免交接收尾了、todo 卻停留「未處理」使沙盤計數失真；todo 收尾前會做**殘項清點**——讀該 todo 檔裡尚未完成的「下一步」「待辦」，有殘項就先轉出成新的 todo，不讓未做完的事隨歸檔一起消失。歸檔動作由腳本暫存具體路徑後，再問一次「是否 commit」（確認 commit）：同意才提交，且只提交這次收尾宣告的檔案範圍，不會夾帶工作區裡其他未提交的修改。commit 完成，這一輪交接才算真正走完。
 5. **批次收件**：一個需求派給多個子專案、回覆同時回來時，以 handoff skill 的 done 子指令一次傳入多份交接；不傳入任何交接時，會列出所有已有回覆、尚未收尾也不在待上線的交接供你選取。軍師逐份呈現原交接的問題與期望交付、回覆要點與逐項驗收結果，每份由你給一個去向：
    - **收尾歸檔**：結論無誤，照第 4 步的單份收尾處理。

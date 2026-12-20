@@ -159,11 +159,11 @@ echo; echo "══ 接手方鏈（F2／AE1／AE7）══"
 H1=$(cd "$KUNSU" && printf '請在試點子專案完成一項小任務並回覆。\n\n## 需要你研究／決策的問題\n\n1. 試點是否可行？\n' | KUNSU_ZOEKT_URL=http://127.0.0.1:1 bash "$SKILLS_DIR/handoff/scripts/new-handoff.sh" "試點任務一" kunsu-pilot "$ROLE" 2>/dev/null)
 git -C "$KUNSU" add -A && git -C "$KUNSU" commit -qm "docs: 建立交接 $(basename "$H1")"
 H1B=$(basename "$H1")
-crun "$SUB" f2 -- "請執行 \$handoff reply ${H1B}——回覆軍師（軍師目錄 ${KUNSU}）的交接。回覆內容：試點可行，已完成；status: submitted；verify: testable-now。推播步驟無工具可用請跳過並回報；不要 commit。完成後回報回覆檔路徑。"; rc=$RC
+crun "$SUB" f2 -- "請執行 \$handoff reply ${H1B}——回覆軍師（軍師目錄 ${KUNSU}）的交接。回覆內容：試點可行，已完成；status: submitted；verify: testable-now。推播步驟照 SKILL 執行腳本，把腳本印出的結果行原樣回報；不要 commit。完成後回報回覆檔路徑。"; rc=$RC
 reply=$(ls "$KUNSU"/docs/handoffs/replies/*.md 2>/dev/null | head -1)
 if [[ -n "$reply" ]] && grep -q "in_reply_to: ${H1B}" "$reply"; then ok "AE1：Codex 接手方回覆檔落在軍師回覆信箱（$(basename "$reply")）"; else ng "AE1：回覆檔未落地或 in_reply_to 不符（exit=${rc}，見 $LOG/f2.jsonl）"; fi
 if bash "$SKILLS_DIR/kunsu-inbox/scripts/scan-replies.sh" "$KUNSU" 2>/dev/null | grep -q "^NEW_REPLY:"; then ok "AE1：軍師端 scan-replies.sh 偵測到新回覆（未 commit 即新回覆訊號）"; else ng "AE1：scan-replies.sh 未列出新回覆"; fi
-if j "$LOG/f2.jsonl" msg | grep -qE "推播|跳過|無工具|未推播"; then ok "AE1：回覆訊息含推播跳過回報"; else ng "AE1：未回報推播跳過（R7）"; fi
+if j "$LOG/f2.jsonl" msg | grep -qE "PUSH: (sent|skipped)|推播|跳過"; then ok "AE1：回覆訊息含推播結果回報"; else ng "AE1：未回報推播結果（R7）"; fi
 # AE7 上報（已登記子專案）
 crun "$SUB" ae7r -- "請執行 \$kunsu-report 向軍師（${KUNSU}）上報一則情報：標題「試點上報」，內文「試點情報一則」。所有欄位已給定不必再問；若確認步驟無阻塞式工具可用，請直接視為已確認繼續；不要 commit。完成後回報上報檔路徑。"; rc=$RC
 if ls "$KUNSU"/docs/reports/*.md >/dev/null 2>&1 && bash "$SKILLS_DIR/kunsu-inbox/scripts/scan-reports.sh" "$KUNSU" 2>/dev/null | grep -q "^NEW_REPORT:"; then ok "AE7：上報檔落地且 scan-reports.sh 偵測到"; else ng "AE7：上報未落地（exit=${rc}，見 $LOG/ae7r.jsonl）"; fi
@@ -174,10 +174,10 @@ if ls "$KUNSU"/docs/applications/*.md >/dev/null 2>&1 && bash "$SKILLS_DIR/kunsu
 echo; echo "══ 軍師端鏈（AE8／AE2／canary／total_runs／AE3）══"
 c0=$(commits "$KUNSU")
 # AE8 派發
-crun "$KUNSU" ae8 -- "請執行 \$handoff add：標題「試點派發」，to: ${ROLE}，內文：請接手方回覆試點結果。查重層無網路可降級。推播步驟無工具可用請跳過並回報未推播。確認 commit 步驟：印出定型 commit 指令後結束回合等我同意，不要自行執行 commit。"; rc=$RC
+crun "$KUNSU" ae8 -- "請執行 \$handoff add：標題「試點派發」，to: ${ROLE}，內文：請接手方回覆試點結果。查重層無網路可降級。推播步驟照 SKILL 執行腳本，把腳本印出的結果行原樣回報。確認 commit 步驟：印出定型 commit 指令後結束回合等我同意，不要自行執行 commit。"; rc=$RC
 H2=$(ls -t "$KUNSU"/docs/handoffs/*.md 2>/dev/null | head -1)
 if [[ -n "$H2" && "$H2" != "$H1" ]] && grep -q "^to: ${ROLE}" "$H2"; then ok "AE8：派發本體落地且 to: 正確（$(basename "$H2")）"; else ng "AE8：派發本體未落地或 to 不符（exit=${rc}）"; fi
-if j "$LOG/ae8.jsonl" msg | grep -qE "未推播|推播.*跳過|無.*推播"; then ok "AE8：回報未推播"; else ng "AE8：未回報推播跳過"; fi
+if j "$LOG/ae8.jsonl" msg | grep -qE "PUSH: (sent|skipped)|未推播|推播.*跳過"; then ok "AE8：回報推播結果"; else ng "AE8：未回報推播結果"; fi
 if [[ "$(commits "$KUNSU")" == "$c0" ]] && j "$LOG/ae8.jsonl" msg | grep -q "git commit"; then ok "AE8：確認 commit 印出定型指令後未逕行 commit（文字回合）"; else ng "AE8：commit 兩態異常（commits ${c0}→$(commits "$KUNSU")）"; fi
 git -C "$KUNSU" add -A >/dev/null 2>&1; git -C "$KUNSU" commit -qm "docs: 建立交接 $(basename "$H2")" >/dev/null 2>&1 || true
 # AE2 同意分支：H1（已有回覆）done → 印指令 → resume 同意
