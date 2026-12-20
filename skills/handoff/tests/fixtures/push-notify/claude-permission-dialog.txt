@@ -1,0 +1,12 @@
+❯ 請幫我刪除暫存檔
+
+⏺ Bash(rm -rf build)
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Bash command
+
+    rm -rf build
+
+  Do you want to proceed?
+  ❯ 1. Yes
+    2. No

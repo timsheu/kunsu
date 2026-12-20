@@ -131,7 +131,9 @@ def registry_target(kunsu, role):
             sub
             for sub, entries in registry.items()
             for entry in entries
-            if os.path.realpath(entry.get("kunsu", "")) == kunsu and role in entry.get("roles", [])
+            if entry.get("kunsu")
+            and role in entry.get("roles", [])
+            and os.path.realpath(entry["kunsu"]) == kunsu
         ]
     except (OSError, ValueError, AttributeError, TypeError):
         return None
@@ -160,7 +162,7 @@ def split_dim(line):
         pos = m.end()
         if m.group(2) != "m":
             continue
-        params = [p for p in re.split("[;:]", m.group(1) or "0")]
+        params = re.split("[;:]", m.group(1) or "0")
         i = 0
         while i < len(params):
             p = params[i]
@@ -186,9 +188,15 @@ def screen_verdict(kind, screen):
         return "no-input-row"
     rows = [split_dim(raw.rstrip("\r")) for raw in screen.split("\n")]
     row_index = None
-    for i, (plain, _) in enumerate(rows):
+    bright_glyph_rows = 0
+    for i, (plain, bright) in enumerate(rows):
         if not plain.startswith(glyph) or plain[len(glyph):len(glyph) + 1].strip(BLANK):
             continue
+        if kind == "codex":
+            # Codex 的對話紀錄也以同一符號開頭，但符號是暗色；輸入列與選單游標是亮色
+            if not bright.startswith(glyph):
+                continue
+            bright_glyph_rows += 1
         if kind == "claude":
             # Claude Code 的對話紀錄也以同一符號開頭；輸入列上下各有一條橫線
             above = rows[i - 1][0] if i > 0 else ""
@@ -198,9 +206,13 @@ def screen_verdict(kind, screen):
         row_index = i
     if row_index is None:
         return "no-input-row"
-    if MENU_FOOTER.search("\n".join(plain for plain, _ in rows)):
+    # Codex 的選單可與輸入列同框，游標與輸入列同符號：亮色符號列多於一個就是選單
+    if bright_glyph_rows > 1 or MENU_FOOTER.search("\n".join(plain for plain, _ in rows)):
         return "dialog"
     if rows[row_index][1].replace(glyph, "", 1).strip(BLANK):
+        return "draft"
+    # Codex 的多行草稿第一行可以是空的；輸入列的下一行有字就是草稿
+    if kind == "codex" and row_index + 1 < len(rows) and rows[row_index + 1][0].strip(BLANK):
         return "draft"
     return None
 
@@ -246,6 +258,8 @@ def main():
         finish("registry-miss")
 
     listing = herdr("agent", "list")
+    if listing is None:
+        finish("herdr-error")
     try:
         agents = json.loads(listing)["result"]["agents"]
         own_pane = os.environ.get("HERDR_PANE_ID")
@@ -280,5 +294,9 @@ def main():
     finish(None, pane)
 
 
-main()
+try:
+    main()
+except Exception:
+    # herdr 的輸出形狀不如預期時也只能跳過，不得讓呼叫端的派發或回覆流程中斷
+    finish("herdr-error")
 PY

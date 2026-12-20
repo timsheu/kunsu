@@ -17,7 +17,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 
 - 已完成的功能落地紀錄（2026-07-06 起）統一記於 [history/development-log.md](history/development-log.md)，每條含來源回饋、決策取捨、審查與 dogfooding 結果；新完成的工作一律追加至該檔，本節不再逐條列出。
 - 尚未實作與後續評估的項目見上層 [CLAUDE.md](../CLAUDE.md) 的「尚未實作／後續評估」。
-- ADR 的狀態以各檔 frontmatter 為準（現全數 accepted）。
+- ADR 的狀態以各檔 frontmatter 為準（001–021 accepted；022 為 candidate，待審定）。
 
 ## 文件清單
 

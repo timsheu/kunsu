@@ -554,9 +554,10 @@ t_skill="$(grep -cF 'scripts/push-notify.sh"' skills/handoff/SKILL.md || true)"
 for t_anchor in '不是使用者輸入' '本訊息為純告知' '勿開始任何工作' '勿執行 done 收尾'; do
   grep -qF "${t_anchor}" "${t_script}" 2>/dev/null || t_fail+="${t_script} 缺「${t_anchor}」 "
 done
-for tf in skills/handoff/SKILL.md CONCEPTS.md README.md scripts/kc.fish; do
-  tc="$(grep -cF '排除狀態為 offline' "${tf}" || true)"
-  [[ "${tc}" -eq 0 ]] || t_fail+="${tf} 殘留舊定址規則=${tc} "
+for t_file in skills/handoff/SKILL.md CONCEPTS.md README.md scripts/kc.fish; do
+  [[ -f "${t_file}" ]] || { t_fail+="${t_file} 不存在 "; continue; }
+  t_count="$(grep -cF '排除狀態為 offline' "${t_file}" || true)"
+  [[ "${t_count}" -eq 0 ]] || t_fail+="${t_file} 殘留舊定址規則=${t_count} "
 done
 if [[ -z "${t_fail}" ]]; then
   ok "T  推播載體錨句：SKILL.md 兩步驟皆引用 push-notify.sh、腳本含定型句錨句、活文件無舊定址規則"
