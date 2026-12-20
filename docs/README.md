@@ -107,6 +107,7 @@ kunsu 專案的文件集合。專案定位與核心規範見上層 [CLAUDE.md](.
 | [plans/2026-12-20-2148-feat-herdr-push-notification-plan.md](plans/2026-12-20-2148-feat-herdr-push-notification-plan.md) | 需求與實作計畫：以 herdr 推播取代 session 傳訊工具（ADR 022） |
 | [plans/2026-12-16-1124-feat-tsuphoo-reply-digest-plan.md](plans/2026-12-16-1124-feat-tsuphoo-reply-digest-plan.md) | 需求：主簿——回覆抵達即預消化（檔案事件觸發的無頭唯讀摘要；僅含需求，實作前須有新 ADR 審定） |
 | [solutions/best-practices/git-porcelain-scan-script-pitfalls.md](solutions/best-practices/git-porcelain-scan-script-pitfalls.md) | 學習：撰寫 git porcelain 掃描腳本的四個陷阱 |
+| [solutions/best-practices/terminal-screen-check-needs-real-capture-fixtures.md](solutions/best-practices/terminal-screen-check-needs-real-capture-fixtures.md) | 學習：以終端畫面判斷能否送出按鍵時，規則與夾具都必須來自真實擷取 |
 | [solutions/workflow-issues/handoff-done-closure-gap.md](solutions/workflow-issues/handoff-done-closure-gap.md) | 學習：handoff done 收尾閉環四斷點——觸發詞、流程步驟、輸出提示與憲章同步 |
 | [solutions/workflow-issues/handoff-intercept-point-selection.md](solutions/workflow-issues/handoff-intercept-point-selection.md) | 學習：handoff 暫離回報與攔截點選擇——切任務無回報導致交接狀態失真 |
 | [solutions/workflow-issues/assertion-level-discipline-coverage-gap.md](solutions/workflow-issues/assertion-level-discipline-coverage-gap.md) | 學習：斷言層級紀律兩輪演進——掛載點覆蓋缺口、時效陷阱與讀寫雙態措辭 |
