@@ -1,0 +1,13 @@
+  /model - choose what model and reasoning effort to use
+  /review - review any changes and find issues
+
+  Your 2026 Codex Recap
+
+› Watch now
+  Don’t ask again for 2026
+
+  ↑↓ choose · enter select · esc dismiss · type to continue
+
+› Ask Codex to do anything
+
+  gpt-5.6-sol medium · /tmp/herdr-test/codex
