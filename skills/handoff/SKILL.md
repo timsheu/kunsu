@@ -1,6 +1,6 @@
 ---
 name: handoff
-version: 0.26.0
+version: 0.26.1
 description: |
   把一個需要交給「另一個 session／另一個角色（如後台、前端、DevOps）」研究或
   接手的議題，寫成一份獨立交接文件，落在當前專案的 docs/handoffs/。每份交接一個
@@ -261,6 +261,9 @@ add／done／release／reply（本地語境）四個子指令的尾端，依 ADR
      SessionStart hook 於該視窗下次 session 清理／新對話（Claude Code `/clear`）或
      使用者手動執行 kunsu-inbox skill 兜底——寧漏發不誤發。沒有安裝 herdr、或 agent
      的 sandbox 不允許呼叫 herdr（Codex 預設如此）時，結果行會是 `skipped`，屬預期。
+     Codex 的結果行為 `PUSH: skipped herdr-error` 時，在回報中加一句：使用者可依
+     kunsu playbook「Codex 子專案啟用回覆即推播」在 Codex 規則檔放行本腳本（ADR 022
+     威脅模型第 6 項修訂註記）。只提示、不自行修改規則檔，也不自行以提權重跑。
    - 本步驟只發送訊息，不等待、不確認收方回應；接手與否、何時開工，仍由
      使用者在目標 session 明確指示——決策層零觸碰（ADR 002 Decision 5）。
 
@@ -390,7 +393,8 @@ add／done／release／reply（本地語境）四個子指令的尾端，依 ADR
    - 腳本的定址、送出條件與結果行同 add 步驟 6：把結果行原樣放進回報；任何
      `skipped` 都不影響 reply 流程完成，不重試、不改用其他方式發送，由軍師端
      SessionStart hook、UserPromptSubmit hook 與 `scan-replies.sh` 掃描兜底。
-     這一步不改變「未 commit 即新回覆訊號」的既有掃描機制。
+     這一步不改變「未 commit 即新回覆訊號」的既有掃描機制。Codex 的結果行為
+     `PUSH: skipped herdr-error` 時的提示句同 add 步驟 6。
    - 本步驟只發送訊息，不等待、不確認收方回應；查核與 done 收尾仍由使用者
      於軍師 session 明確指示——決策層零觸碰（ADR 002 Decision 5）。
 

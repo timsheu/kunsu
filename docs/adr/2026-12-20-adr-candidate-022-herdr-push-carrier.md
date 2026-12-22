@@ -66,6 +66,7 @@ status: accepted
 4. **畫面檢查依賴 agent 的畫面樣式。** 輸入列樣式取自 Claude Code 2.1.353 與 Codex 0.179.0 的實測畫面。agent 改版後樣式可能比對不到，後果是推播一律跳過，結果行會顯示原因。
 5. **對 herdr 介面的依賴。** herdr 的 JSON 結構或狀態值域改變時，腳本解析失敗並落入跳過。
 6. **Codex 發送方在預設 sandbox 下無法推播。** 軍師跑 Claude Code、子專案跑 Codex 的配置下，回覆方向實際上只靠軍師端的 hook。不提供繞過 sandbox 的設定指引：把 herdr 的 socket 路徑列入 Codex 的可寫根會擴大 sandbox 的開口。
+   > 修訂註記（2026-12-22，使用者裁決）：本項的後果經實際使用確認——子專案跑 Codex 時回覆即推播從未送達，軍師只能靠 hook 得知新回覆。自本註記起提供**選用**的設定指引：在 Codex 的規則檔（`~/.codex/rules/default.rules`）以 `prefix_rule` 放行 `push-notify.sh` 這一支腳本，使它在 sandbox 外執行，步驟見 [playbook「Codex 子專案啟用回覆即推播」](../playbooks/end-to-end-workflow.md#codex-子專案啟用回覆即推播)。「不把 herdr 的 socket 路徑列入可寫根」的決定不變：列入可寫根後，sandbox 內任何指令都能經 herdr 對任意 pane 送出任意文字；單支腳本放行的開口只有該腳本的行為——定型句、收方目錄完全相等、收方閒置且畫面有空輸入列才送。腳本部署於 `~/.agents/skills/`，位於 Codex 預設可寫根之外，sandbox 內的指令無法改寫它。新增接受的殘餘風險：被外部內容誘導的 Codex 可以用任意 `--kunsu`、`--role`、`--file` 引數呼叫該腳本，後果上限是對開在指定目錄的閒置 pane 送出一句檔名不實的定型通知，與本節第 2 項同級。前提：使用者以 `--link` 開發模式部署且把 kunsu repo 列入 Codex 可寫根時，腳本本體可被 sandbox 內的指令改寫，此配置下不應套用放行規則。kunsu 不代寫該規則檔，由使用者親手加入。
 7. **回覆方不經 handoff skill 時推播不會發生。** 2026-09-23 的事故是回覆方直接寫檔。腳本化不能根治，UserPromptSubmit hook 的兜底必須保留。
 
 ## 開放問題
@@ -78,7 +79,7 @@ status: accepted
 
 - **正面**：Codex 收方首次收得到推播；session 名稱相關的四套規則（慣例名比對、啟發式 fallback、offline 排除、`[ref]` 定址）自 handoff SKILL 移除，兩個推播步驟各縮為一次腳本呼叫；推播結果由腳本固定格式回報，使用者分得出已送出、未送出與原因。
 - **負面**：推播多了一個外部前提（herdr）；不用 herdr 的使用者失去推播；收方正在工作時不再收到通知（舊機制在 Claude Code 會排隊送達）；畫面檢查需要隨 agent 改版維護樣式與測試夾具。
-- **中性**：Codex 發送方仍然不能推播，原因由「沒有工具」變為「sandbox 不允許」。
+- **中性**：Codex 發送方仍然不能推播，原因由「沒有工具」變為「sandbox 不允許」。（2026-12-22 起可依威脅模型第 6 項修訂註記的選用設定啟用。）
 
 ## Alternatives considered
 

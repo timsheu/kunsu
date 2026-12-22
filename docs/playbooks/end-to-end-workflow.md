@@ -49,7 +49,7 @@
 
 1. **回覆**：子專案完成（或部分完成、卡關）後，口語「回覆軍師」或 handoff skill 的 reply 子指令建立回覆檔，逐項回答並附可查核證據；可用選填欄位 `verify:` 標注驗收方式（`needs-deploy` 需上線測試／`testable-now` 馬上可測／`needs-device` 需實機測試，或自由字串），沙盤會顯示成對應標籤。回覆刻意不 commit——未 commit 正是軍師端的「新回覆」訊號。
 2. **暫離回報**：交接做到一半要臨時切去別的需求時，說「交接工作先暫停」「先放到 branch，之後再回來」等，會投遞一份最小 partial 回覆（branch 名、一句現況、回來意向），讓軍師沙盤顯示「部分完成」而不是誤判「未接手」；回歸完成後照常投遞 `submitted` 完成回覆。
-3. **軍師收件**：回到軍師 session 執行 kunsu-inbox skill 看到新回覆，下令彙整。已掛載 hook 時不必手動查——SessionStart hook 在 session 啟動時注入信箱摘要；UserPromptSubmit hook 在軍師 session 進行中、你每送出一句提問時掃描三信箱，有未 commit 新件就以一行告知；子專案經 handoff skill 投遞回覆時另有回覆即推播（子專案跑 Codex 時，預設 sandbox 無法呼叫 herdr，這一步會跳過）。
+3. **軍師收件**：回到軍師 session 執行 kunsu-inbox skill 看到新回覆，下令彙整。已掛載 hook 時不必手動查——SessionStart hook 在 session 啟動時注入信箱摘要；UserPromptSubmit hook 在軍師 session 進行中、你每送出一句提問時掃描三信箱，有未 commit 新件就以一行告知；子專案經 handoff skill 投遞回覆時另有回覆即推播（子專案跑 Codex 時，預設 sandbox 無法呼叫 herdr，這一步會跳過；啟用方式見下方「Codex 子專案啟用回覆即推播」）。
 4. **done 收尾**：確認完成後以 handoff skill 的 done 子指令歸檔——done 會先把原交接的問題清單、期望交付與 `verify:` 驗收方式逐項對照最新回覆，缺口顯式列出後由你決定收尾或暫緩；接著掃描本 repo `docs/todos/` 頂層，若這份交接源自某筆 todo（以檔名雙向比對），經確認後把該 todo 一併標記已解決並歸檔，避免交接收尾了、todo 卻停留「未處理」使沙盤計數失真；todo 收尾前會做**殘項清點**——讀該 todo 檔裡尚未完成的「下一步」「待辦」，有殘項就先轉出成新的 todo，不讓未做完的事隨歸檔一起消失。歸檔動作由腳本暫存具體路徑後，再問一次「是否 commit」（確認 commit）：同意才提交，且只提交這次收尾宣告的檔案範圍，不會夾帶工作區裡其他未提交的修改。commit 完成，這一輪交接才算真正走完。
 5. **批次收件**：一個需求派給多個子專案、回覆同時回來時，以 handoff skill 的 done 子指令一次傳入多份交接；不傳入任何交接時，會列出所有已有回覆、尚未收尾也不在待上線的交接供你選取。軍師逐份呈現原交接的問題與期望交付、回覆要點與逐項驗收結果，每份由你給一個去向：
    - **收尾歸檔**：結論無誤，照第 4 步的單份收尾處理。
@@ -190,6 +190,28 @@
    ```
 
 **CONCEPTS.md（選用）**：軍師的 `CONCEPTS.md` 同樣有「交接文件」與「交接依賴圖」詞條描述舊規則，一致性檢查不檢查這兩處。要一併更新時，對照 `skills/kunsu-init/assets/templates/kunsu-concepts.md` 的「交接文件」「交接依賴圖」兩個詞條改寫，並把同檔的「批次收件」「待上線」兩個詞條複製到該軍師的 `CONCEPTS.md`。各軍師的 CONCEPTS 可能已自行改寫過，先比對再改。
+
+## Codex 子專案啟用回覆即推播
+
+子專案跑 Codex 時，預設 sandbox 擋掉 herdr 的通訊 socket，`push-notify.sh` 回報 `PUSH: skipped herdr-error`，軍師收得到回覆檔但收不到即時通知。要啟用，須讓這一支腳本在 sandbox 外執行。這是選用設定，取捨與殘餘風險見 [ADR 022](../adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md) 威脅模型第 6 項的修訂註記。
+
+1. 在 `~/.codex/rules/default.rules` 加一行，路徑換成你機器上 handoff skill 的部署位置（絕對路徑，不用 `~` 或 `$HOME`）：
+
+   ```
+   prefix_rule(pattern=["bash", "/Users/<你>/.agents/skills/handoff/scripts/push-notify.sh"], decision="allow")
+   ```
+
+2. 重新啟動子專案的 Codex session，使規則檔重新載入。
+3. 驗證：請 Codex 以 handoff skill 回覆一份交接，看回報中的結果行。
+   - `PUSH: sent <pane>`：規則命中，腳本已在 sandbox 外執行。
+   - 仍為 `PUSH: skipped herdr-error`：Codex 組出的指令與規則的字面不符（例如路徑寫成 `~/...`），或該版 Codex 對命中規則的指令仍套用 sandbox。改請 Codex 以提權重跑同一道指令，在核准提示選擇永遠允許，由 Codex 自行寫入與它實際指令相符的規則。
+   - 其他 `skipped` 原因（`no-pane`、`not-waiting`、`no-input-row` 等）：腳本已連上 herdr，跳過的原因在收方，與 sandbox 無關。
+
+注意事項：
+
+- 只放行這一支腳本。不要把 `~/.config/herdr/` 列入 Codex 的可寫根——列入後 sandbox 內任何指令都能對任意 pane 送出任意文字。
+- 以 `install.sh --link` 部署、且 kunsu repo 位於 Codex 可寫根內時，不要套用本設定——此時 sandbox 內的指令可以改寫腳本本體，放行規則等於放行任意程式。
+- 派發方向（軍師跑 Codex）同理，同一條規則即涵蓋。
 
 ## 延伸操作
 

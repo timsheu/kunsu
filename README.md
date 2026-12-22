@@ -90,7 +90,7 @@ cd kunsu
 
 - **SessionStart hook**：session 啟動（含 `/clear`）時以確定性腳本掃描信箱、把摘要注入開場 context——長駐視窗按 `/clear` 即攤開待接手清單。掃描不呼叫模型、未登記 repo 靜默、fail-open 絕不阻斷 session 啟動。Claude Code 與 Codex 皆可掛載（Codex 掛於 `~/.codex/hooks.json`、須於 TUI 信任）。
 - **UserPromptSubmit hook**：軍師 repo 內每一句提問觸發一次確定性掃描，三信箱有未 commit 新件時以一行告知（檔名首次出現才列名，之後只報份數），三信箱皆無新件則零輸出。它涵蓋 session 進行中的時段——SessionStart hook 只在啟動時執行，推播則依賴對方經 handoff skill 投遞；回覆方直接寫檔而未觸發推播時，軍師仍會在下一句提問時看到新件。
-- **派發即推播／回覆即推播**：軍師派發完成、子專案回覆投遞（含暫離回報）的當下，向對方已開啟的 session 發送一次性告知訊息——事件驅動、零輪詢、零常駐服務，訊息自帶「僅回顯、勿開工」收方指令，子專案 repo 零注入。通知由 `push-notify.sh` 經 herdr（終端 workspace 管理器）送進收方 agent 的 pane，收方是 Claude Code 或 Codex 都走同一條路徑。定址看收方 pane 的工作目錄：派發方向對照註冊表登記的子專案路徑，回覆方向對照軍師 repo 路徑，恰好一個 agent 開在該目錄才發送。收方正在等待輸入、畫面看得到空輸入列才發送；工作中、等待核准、停在對話框、輸入列有草稿都跳過，寧漏發不誤發，漏掉的由 hook 與掃描兜底。herdr 是推播的選用前提：沒有安裝 herdr 時這一步整個跳過，其餘功能照常。Codex 在預設 sandbox 內無法呼叫 herdr，由 Codex 發出的推播（通常是回覆方向）會跳過。
+- **派發即推播／回覆即推播**：軍師派發完成、子專案回覆投遞（含暫離回報）的當下，向對方已開啟的 session 發送一次性告知訊息——事件驅動、零輪詢、零常駐服務，訊息自帶「僅回顯、勿開工」收方指令，子專案 repo 零注入。通知由 `push-notify.sh` 經 herdr（終端 workspace 管理器）送進收方 agent 的 pane，收方是 Claude Code 或 Codex 都走同一條路徑。定址看收方 pane 的工作目錄：派發方向對照註冊表登記的子專案路徑，回覆方向對照軍師 repo 路徑，恰好一個 agent 開在該目錄才發送。收方正在等待輸入、畫面看得到空輸入列才發送；工作中、等待核准、停在對話框、輸入列有草稿都跳過，寧漏發不誤發，漏掉的由 hook 與掃描兜底。herdr 是推播的選用前提：沒有安裝 herdr 時這一步整個跳過，其餘功能照常。Codex 在預設 sandbox 內無法呼叫 herdr，由 Codex 發出的推播（通常是回覆方向）會跳過。要啟用，在 Codex 規則檔放行 `push-notify.sh` 這一支腳本即可，步驟見 [playbook「Codex 子專案啟用回覆即推播」](docs/playbooks/end-to-end-workflow.md#codex-子專案啟用回覆即推播)。
 - **session 命名慣例**：子專案 `<軍師目錄名>-<角色代碼>`（如 `ebook-android`）、軍師 `<軍師目錄名>-kunsu`，以及兩者再接上 `.` 與後綴的 slot 變體（如 `ebook-android.auth`，`kc --slot` 產生）——以 Claude Code 的 `/rename` 設定（持久化）或以 `kc` 啟動函式自動帶入。命名只作為視窗標籤與 `/park`／`/unpark` 的停車格名稱，推播定址不依賴它。
 
 四者皆屬知悉層：接手、開工、查核、done 收尾的決策閘門一律留在使用者手上。
@@ -114,6 +114,8 @@ cd kunsu
 - **hook 信任**：Codex 的 hook 掛進 `~/.codex/hooks.json` 後要在 TUI 信任一次；未信任或信任索引漂移時 hook 靜默略過而非報錯，`consistency-check.sh` 的 N 項會檢查此狀態。
 
 沙盒方面，Codex 預設的 workspace-write 模式下 `.git/` 為唯讀，軍師 session 執行 `done` 歸檔的 git 寫入會觸發核准提示——這是 kunsu 邊界之外的一道附帶關卡，把 `.git` 列入 `writable_roots` 會失去它。確認 commit 在 Codex 側改走文字回合，是規範層而非結構關卡：同意缺席時事後無法從產物觀測，實害邊界由「絕不 push」界定為本地可逆。
+
+同一個 sandbox 也擋掉 herdr 的通訊 socket，Codex 發出的推播預設以 `PUSH: skipped herdr-error` 跳過。這是選用設定：在 `~/.codex/rules/default.rules` 以 `prefix_rule` 只放行 `push-notify.sh`，使它在 sandbox 外執行（2026-12-22 於 codex-cli 0.179.0 實測，Codex 子專案的回覆即推播送達軍師）。不要把 herdr 的 socket 目錄列入 `writable_roots`——列入後 sandbox 內任何指令都能對任意 pane 送出任意文字。步驟、驗證方式與不適用的配置見 [playbook](docs/playbooks/end-to-end-workflow.md#codex-子專案啟用回覆即推播)，取捨見 [ADR 022](docs/adr/2026-12-20-adr-candidate-022-herdr-push-carrier.md) 威脅模型第 6 項的修訂註記。
 
 驗證狀態：`scripts/codex-pilot.sh`（用法與手動核對清單見 [docs/playbooks/codex-pilot.md](docs/playbooks/codex-pilot.md)）以 `codex exec` 非互動跑完接手方鏈與軍師端鏈，涵蓋六個驗收例，2026-10-03 單輪 25 項全數 PASS（codex-cli 0.154.0）；其餘兩個驗收例（Claude Code 側零回歸、無 `~/.codex` 時的部署）不在試點腳本內，依 ADR 019 記載已於先前輪次成立。ADR 019 同日審定 accepted。已知邊界：done 收尾的六道查核、斷言層級紀律等多步驟流程在 Codex 上的保真度尚未量測；軍師沙盤讀的是檔案、與 agent 無關，`kc` 啟動函式則為 Claude Code 側配件。
 
