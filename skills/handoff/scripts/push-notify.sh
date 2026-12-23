@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# push-notify.sh — 派發即推播／回覆即推播的執行腳本：經 herdr 把一句定型通知
-# 送進收方 agent 的 pane（ADR 022）。定址、狀態過濾、畫面檢查、送出與結果回報
-# 都在這裡，handoff SKILL 只負責呼叫並轉述結果行。
+# push-notify.sh — 派發即推播／回覆即推播／上報即推播的執行腳本：經 herdr 把一句
+# 定型通知送進收方 agent 的 pane（ADR 022）。定址、狀態過濾、畫面檢查、送出與結果
+# 回報都在這裡，呼叫端的 SKILL（handoff、kunsu-report）只負責呼叫並轉述結果行。
 #
 # 用法：
 #   push-notify.sh dispatch --kunsu <軍師 repo 路徑> --role <角色代碼> \
@@ -11,6 +11,9 @@
 #                        --orig <原交接檔名> --file <回覆檔名> \
 #                        --status <status> [--verify <verify>]
 #     → 收方為軍師本身（路徑即 --kunsu，不查註冊表）
+#   push-notify.sh report --kunsu <軍師 repo 路徑> --role <上報方角色代碼> \
+#                         --file <上報檔名>
+#     → 收方為軍師本身（同 reply）
 #
 # 行為（任何一關不通過即印出原因並結束，寧漏發不誤發）：
 #   1. 檢查外來文字：檔名與角色代碼不得含控制字元（換行會把一句拆成多次送出）
@@ -44,7 +47,8 @@ import sys
 USAGE = """用法：
   push-notify.sh dispatch --kunsu <軍師路徑> --role <角色代碼> --file <交接檔名> [--file …]
   push-notify.sh reply --kunsu <軍師路徑> --role <角色代碼> --orig <原交接檔名> \\
-                       --file <回覆檔名> --status <status> [--verify <verify>]"""
+                       --file <回覆檔名> --status <status> [--verify <verify>]
+  push-notify.sh report --kunsu <軍師路徑> --role <角色代碼> --file <上報檔名>"""
 
 REASONS = {
     "bad-arg": "參數內容不合規",
@@ -92,7 +96,7 @@ def usage_error():
 
 
 def parse_args(argv):
-    if not argv or argv[0] not in ("dispatch", "reply"):
+    if not argv or argv[0] not in ("dispatch", "reply", "report"):
         usage_error()
     opts = {"direction": argv[0], "file": []}
     single = ("--kunsu", "--role", "--orig", "--status", "--verify")
@@ -109,7 +113,9 @@ def parse_args(argv):
     required = ["kunsu", "role"] + (["orig", "status"] if opts["direction"] == "reply" else [])
     if any(not opts.get(k) for k in required) or not opts["file"]:
         usage_error()
-    if opts["direction"] == "reply" and len(opts["file"]) != 1:
+    if opts["direction"] != "dispatch" and len(opts["file"]) != 1:
+        usage_error()
+    if opts["direction"] == "report" and any(opts.get(k) for k in ("orig", "status", "verify")):
         usage_error()
     return opts
 
@@ -227,6 +233,12 @@ def build_sentence(opts, kunsu):
             "請只向使用者回顯以上重點，勿開始任何工作、勿讀取交接檔內文、勿回覆本訊息或軍師；"
             "接手與否由使用者在該 session 明確指示（查看完整信箱：執行 kunsu-inbox skill）。"
         ) % (os.path.basename(kunsu), opts["role"], len(files), listed, notice)
+    if opts["direction"] == "report":
+        return (
+            "📬 kunsu 上報通知（%s）：有 1 份新上報——%s。%s"
+            "請只向使用者回顯以上重點，勿開始任何工作、勿讀取上報內文、勿歸檔上報；"
+            "讀取與歸檔由使用者在該 session 明確指示（查看完整信箱：執行 kunsu-inbox skill）。"
+        ) % (opts["role"], opts["file"][0], notice)
     detail = ""
     if opts["status"] in REPLY_STATUSES:
         detail = "status: %s" % opts["status"]
@@ -253,7 +265,7 @@ def main():
     if not shutil.which("herdr"):
         finish("herdr-missing")
 
-    target = kunsu if opts["direction"] == "reply" else registry_target(kunsu, opts["role"])
+    target = registry_target(kunsu, opts["role"]) if opts["direction"] == "dispatch" else kunsu
     if not target:
         finish("registry-miss")
 

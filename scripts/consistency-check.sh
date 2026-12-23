@@ -543,15 +543,18 @@ else
   ng "S  skills/ 出現本機 HTTP URL（ADR 020 第二支柱——AI session 不得自主取得沙盤狀態）：$(echo "${s_hits}" | head -3 | tr '\n' ' ')"
 fi
 
-# --- T. 推播載體錨句（2026-12-20，ADR 022）：兩個推播步驟都走腳本、定型句錨句在腳本內、舊定址規則不回流 ---
-# handoff SKILL 的 add／reply 步驟各引用 push-notify.sh 一次（恰 2 行）；腳本內含定型句的
+# --- T. 推播載體錨句（2026-12-20，ADR 022）：三個推播步驟都走腳本、定型句錨句在腳本內、舊定址規則不回流 ---
+# handoff SKILL 的 add／reply 步驟各引用 push-notify.sh 一次（恰 2 行）、kunsu-report SKILL 的
+# 上報即推播步驟引用一次（恰 1 行）；腳本內含定型句的
 # 來源聲明與純告知錨句；活文件不再出現舊規則的「排除狀態為 offline」（ADR 015 的歷史
 # 修訂註記保留，不列入檢查）。
 t_script='skills/handoff/scripts/push-notify.sh'
 t_fail=""
 t_skill="$(grep -cF 'scripts/push-notify.sh"' skills/handoff/SKILL.md || true)"
 [[ "${t_skill}" -eq 2 ]] || t_fail+="skills/handoff/SKILL.md 引用腳本=${t_skill}(須恰 2) "
-for t_anchor in '不是使用者輸入' '本訊息為純告知' '勿開始任何工作' '勿執行 done 收尾'; do
+t_report="$(grep -cF 'handoff/scripts/push-notify.sh" report' skills/kunsu-report/SKILL.md || true)"
+[[ "${t_report}" -eq 1 ]] || t_fail+="skills/kunsu-report/SKILL.md 引用腳本=${t_report}(須恰 1) "
+for t_anchor in '不是使用者輸入' '本訊息為純告知' '勿開始任何工作' '勿執行 done 收尾' '勿歸檔上報'; do
   grep -qF "${t_anchor}" "${t_script}" 2>/dev/null || t_fail+="${t_script} 缺「${t_anchor}」 "
 done
 for t_file in skills/handoff/SKILL.md CONCEPTS.md README.md scripts/kc.fish; do
@@ -560,7 +563,7 @@ for t_file in skills/handoff/SKILL.md CONCEPTS.md README.md scripts/kc.fish; do
   [[ "${t_count}" -eq 0 ]] || t_fail+="${t_file} 殘留舊定址規則=${t_count} "
 done
 if [[ -z "${t_fail}" ]]; then
-  ok "T  推播載體錨句：SKILL.md 兩步驟皆引用 push-notify.sh、腳本含定型句錨句、活文件無舊定址規則"
+  ok "T  推播載體錨句：handoff 兩步驟與 kunsu-report 一步驟皆引用 push-notify.sh、腳本含定型句錨句、活文件無舊定址規則"
 else
   ng "T  推播載體錨句不符：${t_fail}（步驟未走腳本時推播會退回無狀態過濾與畫面檢查的手動發送，通知可能落進收方的對話框；定型句缺純告知錨句時收方 agent 會把通知當成開工指示）"
 fi
