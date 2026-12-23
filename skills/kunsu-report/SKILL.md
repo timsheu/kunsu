@@ -1,6 +1,6 @@
 ---
 name: kunsu-report
-version: 0.2.1
+version: 0.3.0
 description: |
   在子專案 session 向已登記的軍師（規劃協調中心）投遞「主動上報」：自動偵測子專案
   路徑，從全域反向註冊表 ~/.claude/kunsu-registry.json 取得本 repo 自身條目（限
@@ -157,7 +157,22 @@ printf '%s' "$BODY" | bash "<skill 目錄>/scripts/new-report.sh" \
 
 腳本 stdout 最後一行為上報檔完整路徑。非零退出時停下報告錯誤（含步驟 6 之後信箱被移除的競態情境）。
 
-### 步驟 11：完成回報
+### 步驟 11：上報即推播
+
+把上報通知送進軍師已開啟的 session，使用者晃回軍師視窗即見通知（ADR 022）。執行腳本屬於 handoff skill，與本 skill 部署在同一層目錄（本 skill 在 `~/.agents/skills/kunsu-report/` 時，腳本在 `~/.agents/skills/handoff/scripts/`）。指令中的路徑寫成解析後的絕對路徑，不含 `..`——Codex 規則檔的放行規則以字面比對路徑：
+
+```bash
+bash "<skill 目錄的上一層>/handoff/scripts/push-notify.sh" report --kunsu "<KUNSU_ROOT>" --role "<ROLE_CODE>" --file "<上報檔名>"
+```
+
+- `<上報檔名>` 為步驟 10 產出路徑的檔名部分（不含目錄）。
+- 腳本經 herdr（終端 workspace 管理器）定址與送出：軍師目錄恰好開著一個 agent、該 agent 正在等待輸入、畫面看得到空輸入列，才送出一句定型通知。定型句只存在腳本內，不自行改寫、不另行發送。
+- 腳本在 stdout 印一行結果（`PUSH: sent <pane>` 或 `PUSH: skipped <原因>`），把這一行原樣放進步驟 12 的回報。
+- 任何 `skipped`、腳本不存在（未部署 handoff skill）或以非零結束，都不影響上報完成：不重試、不改用其他方式發送，腳本未能執行時在回報的推播結果欄寫「未執行」與原因。漏掉的通知由軍師端 SessionStart hook、UserPromptSubmit hook 與 `scan-reports.sh` 掃描兜底。
+- Codex 的結果行為 `PUSH: skipped herdr-error` 時，在回報中加一句：使用者可依 kunsu playbook「Codex 子專案啟用回覆即推播」在 Codex 規則檔放行該腳本。只提示、不自行修改規則檔，也不自行以提權重跑。
+- 本步驟只發送訊息，不等待、不確認收方回應；讀取與歸檔由使用者於軍師 session 明確指示。上報仍是情報傳遞，推播不改變「不承諾軍師回覆或執行」的性質。
+
+### 步驟 12：完成回報
 
 以正體中文回報：
 
@@ -167,6 +182,7 @@ printf '%s' "$BODY" | bash "<skill 目錄>/scripts/new-report.sh" \
 上報檔：<完整路徑>
 目標軍師：<KUNSU_ROOT>
 上報角色：<ROLE_CODE>
+推播結果：<步驟 11 的結果行>
 
 本次寫入僅此一個新檔案（上報信箱協議授權範圍內），未觸碰軍師其他任何檔案，
 未寫入全域註冊表。
@@ -188,6 +204,6 @@ printf '%s' "$BODY" | bash "<skill 目錄>/scripts/new-report.sh" \
 | `from:` 欄位 | 角色代碼，自 registry 自動填入，與 `~/.claude/kunsu-registry.json` 的 `roles` 字面一致 |
 | `tags` 預設值 | `[report]`；有附加主題標籤時 `[report, 標籤…]`；掃描腳本不解析此欄 |
 | 信箱目錄 | `docs/reports/`（一律在軍師 repo 內，頂層投遞、`archive/` 歸檔） |
-| 軟依賴 | `~/.claude/kunsu-registry.json`（缺失時硬停於步驟 3）；目標軍師已遷移的 `docs/reports/`（缺失時硬停於步驟 6） |
+| 軟依賴 | `~/.claude/kunsu-registry.json`（缺失時硬停於步驟 3）；目標軍師已遷移的 `docs/reports/`（缺失時硬停於步驟 6）；handoff skill 的 `scripts/push-notify.sh`（缺失時步驟 11 跳過，上報照常完成） |
 | 掃描端 | 軍師 session 的 kunsu-inbox skill（軍師模式）；`scan-reports.sh` 回報新上報份數 |
 | 歸檔 | 軍師 session 以 kunsu-inbox 的 `scripts/archive-report.sh "<上報檔名>"` 完成 status Edit → git add → git mv → add 目的地，再依腳本印出的帶 pathspec 指令確認 commit（ADR 018）；協議全文以軍師 CLAUDE.md 上報信箱協議為準 |

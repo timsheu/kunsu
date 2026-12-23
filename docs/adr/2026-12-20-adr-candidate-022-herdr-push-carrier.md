@@ -51,6 +51,8 @@ status: accepted
 10. **`kc` 與 session 命名慣例保留為標籤**：`kc` 啟動函式的行為不變，session 名稱不再參與推播定址，只作為視窗標籤與 `/park`、`/unpark` 的停車格名稱。
 11. **herdr 是推播的選用前提**：kunsu 不要求安裝 herdr。沒有 herdr 的使用者沒有推播，其餘功能照常。
 
+> 修訂註記（2026-12-23，使用者裁決）：推播涵蓋範圍由派發與回覆兩個方向擴及主動上報。來源是實際使用——子專案的 agent 投遞上報後發現 kunsu-report skill 沒有推播步驟，自行借用 `push-notify.sh` 並改寫通知文字送出；軍師端在此之前只能靠 hook 得知新上報。自本註記起，`push-notify.sh` 新增 `report` 方向，kunsu-report skill 於產檔後呼叫它。收方為軍師 repo（與回覆方向相同，不查註冊表），定址、狀態過濾、畫面檢查、外來文字檢查與失敗降級沿用 Decision 3–8，定型句為上報專用文字並沿用 Decision 7 的來源聲明。上報不經確認 commit（未 commit 即新件訊號，ADR 009），因此推播緊接在產檔之後。未涵蓋的範圍：申請投遞（kunsu-apply skill）仍沒有推播，由軍師端 hook 與掃描得知。
+
 ## 與既有決定的關係
 
 - **ADR 015 Alternatives 曾否決「tmux send-keys 注入既有視窗」**，理由是「要求使用者遷移至 tmux 工作流，成本不成比例」。該理由的前提是使用者不在終端多工器內工作。觀察 1 顯示前提已變：使用者已自行改用 herdr，不存在為了推播而遷移的成本。本 ADR 沒有推翻當時的判斷方式，只是前提不同。
